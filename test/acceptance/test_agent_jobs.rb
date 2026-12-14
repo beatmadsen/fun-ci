@@ -29,6 +29,15 @@ class TestAgentJobs < Minitest::Test
     assert_equal "soak       weekly  FAIL      2s  wip/foo 9e0b1d4  1h ago  due in 7d", line_of("soak")
   end
 
+  # AT-14.22
+  def test_should_show_the_latest_run_of_a_job_in_another_checkout_of_the_repository
+    other = FunCi::Jobs::Checkout.new(project: "/worktrees/agent-1", repository: @agent.git.repository)
+    @agent.record_job_run("soak", SHA, FAILED.with(checkout: other), branch: "agent-1")
+    @agent.jobs
+
+    assert_equal "soak       weekly  FAIL      2s  agent-1 9e0b1d4  1h ago  due in 7d", line_of("soak")
+  end
+
   def test_should_say_when_a_passed_job_is_due_again_in_hours
     @agent.record_job_run("mutation", SHA, PASSED)
     @agent.jobs

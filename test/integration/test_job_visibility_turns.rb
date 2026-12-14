@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../test_helper"
+require_relative "../support/job_checkout"
 require "fun_ci/persistence/database"
 require "fun_ci/persistence/job_visibility"
 require "fun_ci/persistence/job_runs"
@@ -21,7 +22,7 @@ class TestJobVisibilityTurns < Minitest::Test
   def setup
     setup_test_db
     @visibility = FunCi::Persistence::JobVisibility.new(@db)
-    @runs = FunCi::Persistence::JobRuns.new(@db, "/p")
+    @runs = FunCi::Persistence::JobRuns.new(@db, JobCheckout.of("/p"))
   end
 
   def teardown = teardown_test_db
@@ -30,7 +31,7 @@ class TestJobVisibilityTurns < Minitest::Test
     snooze
     @runs.wait_until(start_a_run(SNOOZED + 60), SNOOZED + 600)
 
-    assert_equal({ "soak" => "snoozed" }, @visibility.hidden("/p"))
+    assert_equal({ "soak" => "snoozed" }, @visibility.hidden(JobCheckout.of("/p")))
   end
 
   def test_should_bring_a_snoozed_job_back_when_the_run_that_waited_begins
@@ -39,7 +40,7 @@ class TestJobVisibilityTurns < Minitest::Test
     @runs.wait_until(id, SNOOZED + 600)
     @runs.start_turn(id, SNOOZED + 600)
 
-    assert_empty @visibility.hidden("/p")
+    assert_empty @visibility.hidden(JobCheckout.of("/p"))
   end
 
   # A run cancelled before its turn never ran (design.md, Daily and weekly jobs).
@@ -49,7 +50,7 @@ class TestJobVisibilityTurns < Minitest::Test
     @runs.wait_until(id, SNOOZED + 600)
     FunCi::Persistence::ActiveJobs.cancelled(@db, id)
 
-    assert_equal({ "soak" => "snoozed" }, @visibility.hidden("/p"))
+    assert_equal({ "soak" => "snoozed" }, @visibility.hidden(JobCheckout.of("/p")))
   end
 
   # It began, so the snooze is over, whatever became of that run.
@@ -57,7 +58,7 @@ class TestJobVisibilityTurns < Minitest::Test
     snooze
     FunCi::Persistence::ActiveJobs.cancelled(@db, start_a_run(SNOOZED + 60))
 
-    assert_empty @visibility.hidden("/p")
+    assert_empty @visibility.hidden(JobCheckout.of("/p"))
   end
 
   # fun-ci 2.4.0 and earlier kept no time a run began, only when it started.
@@ -65,7 +66,7 @@ class TestJobVisibilityTurns < Minitest::Test
     snooze
     @db.execute("UPDATE job_runs SET began_at = NULL WHERE id = ?", [start_a_run(SNOOZED + 60)])
 
-    assert_empty @visibility.hidden("/p")
+    assert_empty @visibility.hidden(JobCheckout.of("/p"))
   end
 
   # It ran again, so the snooze is over, whatever its runs after that do.
@@ -74,7 +75,7 @@ class TestJobVisibilityTurns < Minitest::Test
     FunCi::Persistence::JobRecorder.new(@db).end_stage(start_a_run(SNOOZED + 60), "failed")
     @runs.wait_until(start_a_run(SNOOZED + 60 + DAY), SNOOZED + (2 * DAY))
 
-    assert_empty @visibility.hidden("/p")
+    assert_empty @visibility.hidden(JobCheckout.of("/p"))
   end
 
   private

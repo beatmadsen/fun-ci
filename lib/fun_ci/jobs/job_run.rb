@@ -33,7 +33,7 @@ module FunCi
 
       private
 
-      def runs = Persistence::JobRuns.new(@site.db, @site.project)
+      def runs = Persistence::JobRuns.new(@site.db, @site.checkout)
       def recorder = Persistence::JobRecorder.new(@site.db)
 
       def holding(slot)

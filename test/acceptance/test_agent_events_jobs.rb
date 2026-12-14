@@ -25,6 +25,15 @@ class TestAgentEventsJobs < Minitest::Test
                    "branch" => "wip/foo" }, events.first.except("at"))
   end
 
+  # AT-14.22: the job's runs are the repository's, as `jobs` and `status` show them.
+  def test_should_say_a_job_started_in_another_checkout_of_the_repository
+    other = FunCi::Jobs::Checkout.new(project: "/worktrees/agent-1", repository: @client.git.repository)
+    @client.record_job_run("soak", SHA, RUNNING.with(checkout: other), branch: "agent-1")
+    @client.events
+
+    assert_equal([%w[job_started agent-1]], events.map { |event| event.values_at("event", "branch") })
+  end
+
   def test_should_say_when_a_job_started
     @client.record_job_run("soak", SHA, RUNNING)
     @client.db.execute("UPDATE job_runs SET started_at = '2026-10-21T15:00:00.250Z'")

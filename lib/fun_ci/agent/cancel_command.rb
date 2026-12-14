@@ -8,7 +8,8 @@ module FunCi
   module Agent
     # `fun-ci cancel --job NAME` (acceptance-tests.md, AT-13.26): stops a
     # daily or weekly job's running run, as `c` on its row in the console
-    # does, and records it cancelled, so it is due again on the next commit.
+    # does, and records it cancelled, so it is due again on the next commit;
+    # the run is the repository's, whichever checkout started it.
     class CancelCommand
       include CommandSupport
 
@@ -22,7 +23,7 @@ module FunCi
         name = Options.parse(args, takes: %i[job]).job || raise(Options::Invalid, "name the job: --job NAME")
         raise Options::Invalid, no_job(name) unless names.include?(name)
 
-        cancel(name, Persistence::ActiveJobs.running_of(@context.db, project, name))
+        cancel(name, Persistence::ActiveJobs.running_of(@context.db, checkout, name))
       rescue Options::Invalid => e
         usage(e.message)
       end

@@ -42,7 +42,7 @@ class TestAgentEventsJobsScheduled < Minitest::Test
   end
 
   def test_should_say_a_waiting_job_started_once_its_turn_came
-    @client.clock.then_do { FunCi::Persistence::JobRuns.new(@client.db, @client.job_project).start_turn(@id, Time.now) }
+    @client.clock.then_do { FunCi::Persistence::JobRuns.new(@client.db, @client.job_checkout).start_turn(@id, Time.now) }
     @client.clock.then_do { raise Interrupt }
     @client.events("--follow")
 

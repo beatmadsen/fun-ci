@@ -3,6 +3,7 @@
 require "time"
 require_relative "active_runs"
 require_relative "died"
+require_relative "job_run_scope"
 
 module FunCi
   module Persistence
@@ -35,10 +36,10 @@ module FunCi
                    [Died.evidence("run"), id])
       end
 
-      # The ids of a project's job's runs still running.
-      def self.running_of(db, project, name)
-        db.execute("SELECT id FROM job_runs WHERE project_path = ? AND job = ? AND #{ACTIVE}",
-                   [project, name]).flatten
+      # The ids of the runs still running of a checkout's (a Jobs::Checkout's) job.
+      def self.running_of(db, checkout, name)
+        db.execute("SELECT id FROM job_runs AS run WHERE #{JobRunScope::CONDITION} AND job = ? AND #{ACTIVE}",
+                   [*JobRunScope.params(checkout), name]).flatten
       end
 
       def self.ended(db, id, status, was)

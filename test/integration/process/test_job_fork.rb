@@ -9,6 +9,7 @@ require "fun_ci/jobs/job_fork"
 require "fun_ci/pipeline/priorities"
 require "fun_ci/persistence/database"
 require "fun_ci/persistence/job_runs"
+require "fun_ci/jobs/checkout"
 require "fun_ci/pipeline/repository_record"
 
 # Each due job of the project starts in a process of its own, which runs it
@@ -125,9 +126,13 @@ class TestJobFork < Minitest::Test
 
   def project = Dir.chdir(@project.dir) { Dir.pwd }
 
+  def checkout
+    FunCi::Jobs::Checkout.new(project: project, repository: FunCi::Pipeline::Worktrees.new(project).repository)
+  end
+
   def latest
     db = FunCi::Persistence::Database.connection(@db_path)
-    FunCi::Persistence::JobRuns.new(db, project).latest("mutation")
+    FunCi::Persistence::JobRuns.new(db, checkout).latest("mutation")
   ensure
     db&.close
   end

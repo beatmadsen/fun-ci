@@ -25,25 +25,25 @@ module FunCi
       def starts_at = state == "scheduled" ? Time.parse(run[:started_at]) : nil
     end
 
-    # Where each of a project's jobs stands at `now`, read once for the
-    # console, the agent commands and the trigger.
+    # Where each of a checkout's jobs (a Checkout) stands at `now`, read once
+    # for the console, the agent commands and the trigger.
     class Standings
-      def initialize(db, project, now:)
+      def initialize(db, checkout, now:)
         @db = db
-        @project = project
+        @checkout = checkout
         @now = now
       end
 
       # By name.
       def all
-        runs = Persistence::JobRuns.new(@db, @project)
-        Folders.new(@project).jobs.map { |job| standing(job, runs.latest(job.name)) }
+        runs = Persistence::JobRuns.new(@db, @checkout)
+        Folders.new(@checkout.project).jobs.map { |job| standing(job, runs.latest(job.name)) }
       end
 
       private
 
       def standing(job, run)
-        Standing.new(project: @project, job: job, run: run, due: Due.new(run, job.period, now: @now))
+        Standing.new(project: @checkout.project, job: job, run: run, due: Due.new(run, job.period, now: @now))
       end
     end
   end

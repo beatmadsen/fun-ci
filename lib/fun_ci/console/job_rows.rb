@@ -8,11 +8,13 @@ require_relative "../persistence/job_visibility"
 module FunCi
   module Console
     # The job section's rows (design.md, The console): where each daily and
-    # weekly job of the board's projects stands (Jobs::Standing) and how the
-    # user hid it, if they did (Persistence::JobVisibility), in JobOrder.
+    # weekly job of the board's projects stands (Jobs::Standing), by the
+    # latest run of its repository, which `checkouts` (a CheckoutLookup) says,
+    # and how the user hid it, if they did (Persistence::JobVisibility), in JobOrder.
     class JobRows
-      def initialize(db)
+      def initialize(db, checkouts)
         @db = db
+        @checkouts = checkouts
       end
 
       def of(projects, now:)
@@ -22,8 +24,9 @@ module FunCi
       private
 
       def rows_of(project, now)
-        hidden = Persistence::JobVisibility.new(@db).hidden(project)
-        Jobs::Standings.new(@db, project, now: now).all.map do |standing|
+        checkout = @checkouts.of(project)
+        hidden = Persistence::JobVisibility.new(@db).hidden(checkout)
+        Jobs::Standings.new(@db, checkout, now: now).all.map do |standing|
           JobRow.new(standing: standing, hidden: hidden[standing.name])
         end
       end

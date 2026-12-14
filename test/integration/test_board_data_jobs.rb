@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require_relative "../test_helper"
+require_relative "../support/fake_git"
+require_relative "../support/job_checkout"
 require "fun_ci/console/board_data"
 require "fun_ci/persistence/database"
 require "fun_ci/persistence/job_runs"
@@ -28,7 +30,7 @@ class TestBoardDataJobs < Minitest::Test
   def setup
     setup_test_db
     @signals = []
-    @runs = FunCi::Persistence::JobRuns.new(@db, "/project")
+    @runs = FunCi::Persistence::JobRuns.new(@db, JobCheckout.of("/project"))
     @id = @runs.claim(SOAK, commit: { sha: "abc1234", branch: "main" }, lock_file: "/soak.lock", now: Time.now)
     FunCi::Persistence::JobRecorder.new(@db).tap { |recorder| recorder.started_by(@id, 100) }
                                    .stage_process(@id, 200)
@@ -87,7 +89,8 @@ class TestBoardDataJobs < Minitest::Test
   def test_should_list_the_jobs_of_the_projects_on_the_board
     project = project_with_a_job("soak.sh")
     FunCi::Persistence::PipelineRun.create(@db, commit_hash: "abc1234", branch: "main", project_path: project)
-    board = FunCi::Console::BoardData.new(@db, clock: -> { Time.now })
+    checkouts = FunCi::Console::CheckoutLookup.new(git: ->(dir) { FakeGit.new(dir) })
+    board = FunCi::Console::BoardData.new(@db, seams: FunCi::Console::BoardSeams.new(checkouts: checkouts))
 
     assert_equal(["soak"], board.jobs(board.runs).map(&:name))
   end
@@ -108,6 +111,6 @@ class TestBoardDataJobs < Minitest::Test
   def board(lock_held:, db: @db, killer: ->(signal, pid) { @signals << [signal, pid] })
     canceller = FunCi::Pipeline::RunCanceller.new(killer: killer, slot_held: ->(_path) { lock_held },
                                                   process_table: -> { [] })
-    FunCi::Console::BoardData.new(db, run_canceller: canceller)
+    FunCi::Console::BoardData.new(db, seams: FunCi::Console::BoardSeams.new(run_canceller: canceller))
   end
 end

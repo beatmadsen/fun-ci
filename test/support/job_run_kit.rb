@@ -15,6 +15,7 @@ module JobRunKit
   SHA = "a" * 40
   PASSED = ["", FakeStatus.new(true, 0)].freeze
   NOW = Time.utc(2026, 10, 1, 12)
+  REPOSITORY = "/repositories/project/.git"
 
   # Makes and remembers each [path, sha] checked out, or raises the error it was told to.
   class FakeWorktrees
@@ -23,6 +24,8 @@ module JobRunKit
     def initialize
       @checked_out = []
     end
+
+    def repository = REPOSITORY
 
     def fail_with(message, error: FunCi::Pipeline::Worktrees::GitError) = @error = error.new(message)
 
@@ -65,7 +68,8 @@ module JobRunKit
   end
 
   def job = FunCi::Jobs::Folders.new(project).jobs.first
-  def runs = FunCi::Persistence::JobRuns.new(@db, project)
+  def checkout = FunCi::Jobs::Checkout.new(project: project, repository: REPOSITORY)
+  def runs = FunCi::Persistence::JobRuns.new(@db, checkout)
   def latest = runs.latest("mutation")
   def status_of(id) = @db.execute("SELECT status FROM job_runs WHERE id = ?", [id]).first.first
 

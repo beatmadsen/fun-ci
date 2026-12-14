@@ -12,7 +12,7 @@ class TestPipelineForkerJobStarts < Minitest::Test
   include DatabaseTestSetup
 
   # Keeps what it is asked to start, and starts nothing.
-  Starts = Struct.new(:calls) do
+  Starts = Struct.new(:calls, :checkout) do
     def start(job, _commit, at:) = calls << [job.name, at]
   end
 
@@ -26,7 +26,7 @@ class TestPipelineForkerJobStarts < Minitest::Test
 
   # Two jobs share a day: twelve hours each.
   def test_should_hand_the_second_due_job_a_start_a_spacing_after_the_first
-    starts = Starts.new([])
+    starts = Starts.new([], FunCi::Jobs::Checkout.new(project: @project, repository: "/repositories/project/.git"))
     Dir.chdir(@project) do
       FunCi::Pipeline::PipelineForker.start_due_jobs(FunCi::Pipeline::Commit.new(sha: "a" * 40, branch: "main"),
                                                      @db.filename("main"), fork: starts)

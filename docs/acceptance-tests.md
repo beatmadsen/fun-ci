@@ -1130,7 +1130,8 @@ changes the outcome.
 **Then** the old pipeline is cancelled and the job runs on.
 
 ### 13.12 Each job keeps its 10 newest runs
-**Then** an eleventh run deletes the oldest, with its raw output.
+**Then** an eleventh run in any checkout of the repository deletes the
+oldest, with its raw output.
 
 ### 13.13 `prune` removes the jobs' worktrees too
 **Then** it removes them when no job runs, and refuses while one does.

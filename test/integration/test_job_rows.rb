@@ -1,7 +1,10 @@
 # frozen_string_literal: true
 
 require_relative "../test_helper"
+require_relative "../support/fake_git"
+require_relative "../support/job_checkout"
 require "fun_ci/console/job_rows"
+require "fun_ci/console/checkout_lookup"
 require "fun_ci/persistence/database"
 require "fun_ci/persistence/job_recorder"
 require "fun_ci/persistence/job_visibility"
@@ -15,6 +18,7 @@ class TestJobRows < Minitest::Test
   include DatabaseTestSetup
 
   NOW = Time.utc(2026, 10, 1, 12)
+  SHOP = "/repositories/shop/.git"
 
   def setup
     setup_test_db
@@ -55,13 +59,25 @@ class TestJobRows < Minitest::Test
     assert_equal [nil, nil, "snoozed"], rows([@project, File.join(@dir, "other")]).map(&:hidden)
   end
 
+  # AT-14.22
+  def test_should_show_a_job_s_latest_run_in_another_checkout_of_the_project_s_repository
+    other = JobCheckout.of(File.join(@dir, "other"), repository: SHOP)
+    FunCi::Persistence::JobRecorder.new(@db).end_stage(claim("soak", NOW - 60, checkout: other), "failed")
+
+    assert_equal "failed", rows([@project], repository: SHOP).first.standing.state
+  end
+
   private
 
-  def rows(projects) = FunCi::Console::JobRows.new(@db).of(projects, now: NOW)
+  # Each project a checkout of `repository`, or of one of its own when nil.
+  def rows(projects, repository: nil)
+    git = ->(dir) { FakeGit.new(dir, repository: repository || File.join(dir, ".git")) }
+    FunCi::Console::JobRows.new(@db, FunCi::Console::CheckoutLookup.new(git: git)).of(projects, now: NOW)
+  end
 
-  def claim(name, at)
+  def claim(name, at, checkout: JobCheckout.of(@project))
     job = FunCi::Jobs::Folders.new(@project).jobs.find { |found| found.name == name }
-    FunCi::Persistence::JobRuns.new(@db, @project).claim(job, commit: { sha: "a" * 40, branch: "main" },
+    FunCi::Persistence::JobRuns.new(@db, checkout).claim(job, commit: { sha: "a" * 40, branch: "main" },
                                                               lock_file: "/l", now: at)
   end
 

@@ -533,9 +533,16 @@ weekly jobs).
   beside clamped processes ran about nine times slower, which is why the slow
   suite is not clamped. On Linux, nice 19 on the busy processes left a stage
   close to its time alone, and nice 10 on the stage still put it ahead of them.
-- **Due is read from the latest run alone**: none, cancelled, or started a
-  period (24 h, 7 days) ago. A cancelled run doesn't count as a run, so
-  cancelling is how a developer asks for another.
+- **Due is read from the repository's latest run alone**: none, cancelled, or
+  started a period (24 h, 7 days) ago. A cancelled run doesn't count as a run,
+  so cancelling is how a developer asks for another. A run names the
+  repository it ran in (`job_runs.repository`, the git common directory
+  `Worktrees#repository` reads), and every checkout of the repository reads
+  the same runs (`Jobs::Checkout`, `Persistence::JobRunScope`), as the job's
+  lock is already the repository's. A run kept before runs named their
+  repository counts for its own checkout alone. Hiding a job stays the
+  checkout's, as the console's choice there, though a run of the job in any
+  checkout ends a snooze, since that run is the one its row shows.
 - **The lock decides who starts a job, the database records it.** Each job
   has a lock file beside its worktree (`<state dir>/projects/<repository>-<digest>/jobs/<name>.lock`),
   held for the whole run. A process starts a job only once it holds the lock

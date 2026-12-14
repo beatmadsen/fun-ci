@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../test_helper"
+require_relative "../support/job_checkout"
 require "fun_ci/persistence/database"
 require "fun_ci/persistence/job_runs"
 require "fun_ci/persistence/active_jobs"
@@ -18,7 +19,7 @@ class TestJobRuns < Minitest::Test
 
   def setup
     setup_test_db
-    @runs = FunCi::Persistence::JobRuns.new(@db, "/p")
+    @runs = FunCi::Persistence::JobRuns.new(@db, JobCheckout.of("/p"))
   end
 
   def teardown = teardown_test_db
@@ -66,7 +67,8 @@ class TestJobRuns < Minitest::Test
   def test_should_not_count_another_project_s_run_of_a_job_of_the_same_name
     claim(NOW)
 
-    assert FunCi::Persistence::JobRuns.new(@db, "/other").claim(MUTATION, commit: COMMIT, lock_file: "/l", now: NOW)
+    assert FunCi::Persistence::JobRuns.new(@db, JobCheckout.of("/other")).claim(MUTATION, commit: COMMIT,
+                                                                                          lock_file: "/l", now: NOW)
   end
 
   def test_should_record_failed_the_running_runs_of_a_job_whose_lock_nobody_holds

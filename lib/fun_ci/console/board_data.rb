@@ -4,7 +4,6 @@ require "time"
 require_relative "../persistence/pipeline_run"
 require_relative "../persistence/stage_job"
 require_relative "../persistence/active_runs"
-require_relative "../pipeline/run_canceller"
 require_relative "streak_counter"
 require_relative "trunk_marks"
 require_relative "cancelled_folding"
@@ -12,6 +11,7 @@ require_relative "row_order"
 require_relative "branch_page"
 require_relative "paging"
 require_relative "job_rows"
+require_relative "board_seams"
 require_relative "../persistence/active_jobs"
 require_relative "../persistence/branch_visibility"
 
@@ -25,12 +25,11 @@ module FunCi
       # changed most recently, so old failures leave it in time.
       RECENT_BRANCHES = 20
 
-      # `clock` answers the time now, which decides which jobs are due.
-      def initialize(db, page_size: 15, run_canceller: Pipeline::RunCanceller.new, clock: -> { Time.now })
+      # seams: a BoardSeams.
+      def initialize(db, page_size: 15, seams: BoardSeams.new)
         @db = db
         @paging = Paging.new(page_size)
-        @run_canceller = run_canceller
-        @clock = clock
+        @seams = seams
       end
 
       def load_more = @paging.load_more
@@ -39,34 +38,36 @@ module FunCi
       def resize(page_size) = @paging.resize(page_size)
 
       # Records failed each slow suite whose process died (acceptance-tests.md, AT-8.3).
-      def record_dead_slow_suites = @run_canceller.record_dead(@db)
+      def record_dead_slow_suites = @seams.run_canceller.record_dead(@db)
 
       # The job section's rows (JobRows): the jobs of the projects among
       # `runs`, those the user hid among them, marked.
       def jobs(runs)
-        JobRows.new(@db).of(runs.map { |run| run[:project_path] }.uniq.compact, now: @clock.call)
+        JobRows.new(@db, @seams.checkouts).of(runs.map do |run|
+          run[:project_path]
+        end.uniq.compact, now: @seams.clock.call)
       end
 
       # Keeps the job of `row` (a JobRow) out of view from now: `snoozed`, until it runs again, or `ignored`.
       def hide_job(row, kind)
-        Persistence::JobVisibility.new(@db).hide(row.project, row.name, kind, at: @clock.call)
+        Persistence::JobVisibility.new(@db).hide(row.project, row.name, kind, at: @seams.clock.call)
       end
 
       def show_job(row) = Persistence::JobVisibility.new(@db).show(row.project, row.name)
 
       # Keeps the branch of the run `row` out of view from now: `snoozed`, until its next run, or `ignored`.
       def hide_run(row, kind)
-        Persistence::BranchVisibility.new(@db).hide(row[:project_path], row[:branch], kind, at: @clock.call)
+        Persistence::BranchVisibility.new(@db).hide(row[:project_path], row[:branch], kind, at: @seams.clock.call)
       end
 
       def show_run(row) = Persistence::BranchVisibility.new(@db).show(row[:project_path], row[:branch])
 
       # Records failed each job whose process died (acceptance-tests.md, AT-13.6).
-      def record_dead_jobs = @run_canceller.record_dead_jobs(@db)
+      def record_dead_jobs = @seams.run_canceller.record_dead_jobs(@db)
 
       # Stops a daily or weekly job's processes, then records it cancelled,
       # unless it has finished meanwhile.
-      def cancel_job(id) = @run_canceller.cancel_job(@db, id)
+      def cancel_job(id) = @seams.run_canceller.cancel_job(@db, id)
 
       # One row per branch, its newest run, for the branches that most need you
       # and then those run most recently, in RowOrder: a run of cancelled
@@ -96,7 +97,7 @@ module FunCi
       # Stops the run's processes, then records it cancelled. A run that has
       # finished meanwhile is left as it is.
       def cancel_run(run_id)
-        Persistence::ActiveRuns.with_id(@db, run_id).each { |run| @run_canceller.cancel(@db, run) }
+        Persistence::ActiveRuns.with_id(@db, run_id).each { |run| @seams.run_canceller.cancel(@db, run) }
       end
 
       private

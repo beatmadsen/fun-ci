@@ -8,7 +8,7 @@ require_relative "../setup/project_config"
 
 module FunCi
   module Jobs
-    # The project's jobs that are due at `now`, read from the database without
+    # The jobs of a checkout (a Checkout) that are due at `now`, read from the database without
     # taking any lock: who starts a job is decided again, under its lock, by
     # the process that runs it. A job left running by a process that died is
     # recorded failed first, or it would never be due again, and no process
@@ -17,8 +17,8 @@ module FunCi
       BEGUN = %w[running scheduled].freeze
       DAY = 86_400
 
-      def initialize(project, db, now:)
-        @project = project
+      def initialize(checkout, db, now:)
+        @checkout = checkout
         @db = db
         @now = now
       end
@@ -36,14 +36,14 @@ module FunCi
 
       private
 
-      def spacing(jobs) = Setup::ProjectConfig.new(@project).job_spacing || (DAY / [jobs, 1].max)
+      def spacing(jobs) = Setup::ProjectConfig.new(@checkout.project).job_spacing || (DAY / [jobs, 1].max)
 
       # When each of the project's jobs still running or waiting to began, or is to.
       def begun(all) = all.select { |one| BEGUN.include?(one.state) }.map { |one| Time.parse(one.run[:started_at]) }
 
       def standings
         Pipeline::RunCanceller.new.record_dead_jobs(@db)
-        Standings.new(@db, @project, now: @now).all
+        Standings.new(@db, @checkout, now: @now).all
       end
     end
   end

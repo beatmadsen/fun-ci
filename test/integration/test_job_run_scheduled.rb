@@ -92,5 +92,5 @@ class TestJobRunScheduled < Minitest::Test
     elsewhere.close
   end
 
-  def status_through(db) = FunCi::Persistence::JobRuns.new(db, project).latest("mutation")&.fetch(:status)
+  def status_through(db) = FunCi::Persistence::JobRuns.new(db, checkout).latest("mutation")&.fetch(:status)
 end

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../test_helper"
+require_relative "../support/job_checkout"
 require "stringio"
 require "fun_ci/pipeline/stale_pipeline_canceller"
 require "fun_ci/persistence/database"
@@ -18,7 +19,7 @@ class TestStaleCancellerLeavesJobs < Minitest::Test
   def setup
     setup_test_db
     @signals = []
-    runs = FunCi::Persistence::JobRuns.new(@db, "/project")
+    runs = FunCi::Persistence::JobRuns.new(@db, JobCheckout.of("/project"))
     @id = runs.claim(SOAK, commit: { sha: "abc1234", branch: "main" }, lock_file: "/l", now: Time.now)
     FunCi::Persistence::JobRecorder.new(@db).tap { |recorder| recorder.started_by(@id, 100) }
                                    .stage_process(@id, 200)
@@ -35,7 +36,7 @@ class TestStaleCancellerLeavesJobs < Minitest::Test
   def test_should_leave_a_job_on_the_branch_running
     cancel
 
-    assert_equal "running", FunCi::Persistence::JobRuns.new(@db, "/project").latest("soak")[:status]
+    assert_equal "running", FunCi::Persistence::JobRuns.new(@db, JobCheckout.of("/project")).latest("soak")[:status]
   end
 
   private

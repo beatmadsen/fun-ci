@@ -27,9 +27,12 @@ module FunCi
       # <state>/projects/<Worktrees.folder_name>: fun-ci's folder for the repository.
       def folder = File.join(@state_dir, "projects", Worktrees.folder_name(repository))
 
-      # The real path of the repository's git common directory, which names its folder.
+      # The real path of the repository's git common directory, which names its
+      # folder and the job runs of every checkout of it (Jobs::Checkout); asked
+      # of git once.
       def repository
-        File.realpath(File.expand_path(git(@project_root, "rev-parse", "--git-common-dir").strip, @project_root))
+        @repository ||= File.realpath(File.expand_path(git(@project_root, "rev-parse", "--git-common-dir").strip,
+                                                       @project_root))
       end
 
       def root = File.join(folder, "worktrees")

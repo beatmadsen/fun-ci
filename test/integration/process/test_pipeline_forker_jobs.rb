@@ -6,6 +6,8 @@ require_relative "../../support/process_deadline"
 require "fun_ci/pipeline/pipeline_forker"
 require "fun_ci/persistence/database"
 require "fun_ci/persistence/job_runs"
+require "fun_ci/jobs/checkout"
+require "fun_ci/pipeline/worktrees"
 
 # The post-commit hook's `trigger --background` starts the project's due
 # jobs beside the run (acceptance-tests.md, AT-13.7). Apart from
@@ -49,8 +51,13 @@ class TestPipelineForkerJobs < Minitest::Test
 
   def job_status(name)
     db = FunCi::Persistence::Database.connection(@db_path)
-    FunCi::Persistence::JobRuns.new(db, Dir.chdir(@project.dir) { Dir.pwd }).latest(name)&.dig(:status)
+    FunCi::Persistence::JobRuns.new(db, checkout).latest(name)&.dig(:status)
   ensure
     db&.close
+  end
+
+  def checkout
+    project = Dir.chdir(@project.dir) { Dir.pwd }
+    FunCi::Jobs::Checkout.new(project: project, repository: FunCi::Pipeline::Worktrees.new(project).repository)
   end
 end

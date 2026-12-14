@@ -50,6 +50,7 @@ class TestBoardDataCancel < Minitest::Test
 
   def cancel(run_id)
     canceller = FunCi::Pipeline::RunCanceller.new(killer: ->(signal, pid) { @signals << [signal, pid] })
-    FunCi::Console::BoardData.new(@db, run_canceller: canceller).cancel_run(run_id)
+    FunCi::Console::BoardData.new(@db,
+                                  seams: FunCi::Console::BoardSeams.new(run_canceller: canceller)).cancel_run(run_id)
   end
 end

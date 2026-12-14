@@ -1,14 +1,16 @@
 # frozen_string_literal: true
 
 # The git a project answers agent commands from, without running git: commits
-# by SHA with their subjects, HEAD, and the project's top directory.
+# by SHA with their subjects, HEAD, the project's top directory and its
+# repository (the git common directory), by default one of its own.
 class FakeGit
-  attr_reader :toplevel
+  attr_reader :toplevel, :repository
 
   def branch = "main"
 
-  def initialize(toplevel)
+  def initialize(toplevel, repository: File.join(toplevel, ".git"))
     @toplevel = toplevel
+    @repository = repository
     @subjects = {}
     @head = nil
   end

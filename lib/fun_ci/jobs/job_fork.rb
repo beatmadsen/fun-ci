@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "job_run"
+require_relative "checkout"
 require_relative "../persistence/database"
 require_relative "../pipeline/worktrees"
 require_relative "../pipeline/repository_record"
@@ -18,7 +19,12 @@ module FunCi
         @project = project
         @db_path = db_path
         @priorities = priorities
+        @worktrees = Pipeline::Worktrees.new(project)
       end
+
+      # The project as a checkout of its repository, read here, before any
+      # fork, so each child knows the repository without asking git again.
+      def checkout = Checkout.new(project: @project, repository: @worktrees.repository)
 
       # at: when the job's turn to start comes (Schedule); now when nil.
       def start(job, commit, at: nil) = Process.detach(fork { run_in_child(job, commit, at) })
@@ -45,9 +51,8 @@ module FunCi
 
       # The folder the job's lock is in names its repository first.
       def site(db)
-        worktrees = Pipeline::Worktrees.new(@project)
-        Pipeline::RepositoryRecord.write(worktrees.folder, worktrees.repository)
-        Site.new(project: @project, db: db, worktrees: worktrees, locks: Locks.new(worktrees.jobs_root),
+        Pipeline::RepositoryRecord.write(@worktrees.folder, @worktrees.repository)
+        Site.new(project: @project, db: db, worktrees: @worktrees, locks: Locks.new(@worktrees.jobs_root),
                  clock: -> { Time.now })
       end
     end

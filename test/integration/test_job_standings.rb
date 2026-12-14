@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../test_helper"
+require_relative "../support/job_checkout"
 require "fun_ci/jobs/standings"
 require "fun_ci/persistence/database"
 require "fun_ci/persistence/active_jobs"
@@ -70,13 +71,13 @@ class TestJobStandings < Minitest::Test
 
   private
 
-  def standings = FunCi::Jobs::Standings.new(@db, @project, now: NOW).all
+  def standings = FunCi::Jobs::Standings.new(@db, JobCheckout.of(@project), now: NOW).all
   def standing(name) = standings.find { |found| found.job.name == name }
 
   def claim(name, at)
     job = FunCi::Jobs::Folders.new(@project).jobs.find { |found| found.name == name }
-    FunCi::Persistence::JobRuns.new(@db, @project).claim(job, commit: { sha: "a" * 40, branch: "main" },
-                                                              lock_file: "/l", now: at)
+    FunCi::Persistence::JobRuns.new(@db, JobCheckout.of(@project)).claim(job, commit: { sha: "a" * 40, branch: "main" },
+                                                                              lock_file: "/l", now: at)
   end
 
   def write_job(script)

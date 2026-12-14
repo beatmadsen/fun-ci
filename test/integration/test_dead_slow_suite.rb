@@ -126,7 +126,7 @@ class TestDeadSlowSuite < Minitest::Test
 
   # The runs a console poll shows, recording dead slow suites first as the console does.
   def poll_with(killer, db: @db)
-    board = FunCi::Console::BoardData.new(db, run_canceller: canceller(killer))
+    board = FunCi::Console::BoardData.new(db, seams: FunCi::Console::BoardSeams.new(run_canceller: canceller(killer)))
     board.record_dead_slow_suites
     board.runs
   end

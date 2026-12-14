@@ -1,13 +1,14 @@
 # frozen_string_literal: true
 
 require_relative "../test_helper"
+require_relative "../support/job_checkout"
 require "fun_ci/persistence/database"
 require "fun_ci/persistence/job_runs"
 require "fun_ci/persistence/active_jobs"
 require "fun_ci/persistence/raw_outputs"
 require "fun_ci/jobs/job"
 
-# Each job keeps its 10 newest runs (acceptance-tests.md, AT-13.12).
+# Each job keeps its repository's 10 newest runs (acceptance-tests.md, AT-13.12).
 class TestJobRunsRetention < Minitest::Test
   include DatabaseTestSetup
 
@@ -17,7 +18,7 @@ class TestJobRunsRetention < Minitest::Test
 
   def setup
     setup_test_db
-    @runs = FunCi::Persistence::JobRuns.new(@db, "/p")
+    @runs = FunCi::Persistence::JobRuns.new(@db, JobCheckout.of("/p"))
     @raw = FunCi::Persistence::RawOutputs.for_jobs(@db.filename("main"))
   end
 
@@ -49,6 +50,14 @@ class TestJobRunsRetention < Minitest::Test
     cancelled_runs(9)
 
     assert_equal "the oldest run's output", @raw.read(first)
+  end
+
+  def test_should_forget_the_oldest_run_of_a_job_when_another_checkout_of_its_repository_claims_an_eleventh
+    first = cancelled_runs(10).first
+    FunCi::Persistence::JobRuns.new(@db, JobCheckout.of("/q", repository: "/p/.git"))
+                               .claim(MUTATION, commit: COMMIT, lock_file: "/l", now: NOW)
+
+    assert_empty @db.execute("SELECT id FROM job_runs WHERE id = ?", [first])
   end
 
   def test_should_keep_another_job_s_runs

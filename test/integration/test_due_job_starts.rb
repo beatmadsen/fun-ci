@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../test_helper"
+require_relative "../support/job_checkout"
 require "fun_ci/persistence/database"
 require "fun_ci/persistence/job_runs"
 require "fun_ci/jobs/due_jobs"
@@ -37,8 +38,9 @@ class TestDueJobStarts < Minitest::Test
   def test_should_start_after_a_job_still_running
     File.open(File.join(@dir, "soak.lock"), File::RDWR | File::CREAT) do |lock|
       lock.flock(File::LOCK_EX)
-      FunCi::Persistence::JobRuns.new(@db, @project).claim(job("soak"), commit: { sha: "a", branch: "main" },
-                                                                        lock_file: lock.path, now: NOW - 60)
+      FunCi::Persistence::JobRuns.new(@db, JobCheckout.of(@project))
+                                 .claim(job("soak"), commit: { sha: "a", branch: "main" }, lock_file: lock.path,
+                                                     now: NOW - 60)
 
       assert_equal [NOW - 60 + 28_800, NOW - 60 + 57_600], starts.map(&:last)
     end
@@ -46,7 +48,7 @@ class TestDueJobStarts < Minitest::Test
 
   private
 
-  def starts = FunCi::Jobs::DueJobs.new(@project, @db, now: NOW).starts
+  def starts = FunCi::Jobs::DueJobs.new(JobCheckout.of(@project), @db, now: NOW).starts
   def job(name) = FunCi::Jobs::Folders.new(@project).jobs.find { |found| found.name == name }
 
   def write(path, content)

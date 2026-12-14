@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "time"
+require_relative "job_run_scope"
 
 module FunCi
   module Persistence
@@ -17,7 +18,7 @@ module FunCi
               "THEN run.started_at END)"
       HIDDEN = <<~SQL.freeze
         SELECT job, kind FROM hidden_jobs AS hidden WHERE project_path = ? AND (kind = 'ignored' OR NOT EXISTS (
-          SELECT 1 FROM job_runs AS run WHERE run.project_path = hidden.project_path AND run.job = hidden.job
+          SELECT 1 FROM job_runs AS run WHERE #{JobRunScope::CONDITION} AND run.job = hidden.job
             AND #{BEGAN} > hidden.hidden_at))
       SQL
 
@@ -36,8 +37,8 @@ module FunCi
         @db.execute("DELETE FROM hidden_jobs WHERE project_path = ? AND job = ?", [project, name])
       end
 
-      # { name => kind } of the project's jobs out of view now.
-      def hidden(project) = @db.execute(HIDDEN, [project]).to_h
+      # { name => kind } of the jobs of a checkout (a Jobs::Checkout) out of view now.
+      def hidden(checkout) = @db.execute(HIDDEN, [checkout.project, *JobRunScope.params(checkout)]).to_h
     end
   end
 end

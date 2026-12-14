@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../test_helper"
+require_relative "../support/job_checkout"
 require "fun_ci/persistence/database"
 require "fun_ci/persistence/active_jobs"
 require "fun_ci/persistence/job_runs"
@@ -16,7 +17,7 @@ class TestActiveJobs < Minitest::Test
 
   def setup
     setup_test_db
-    @runs = FunCi::Persistence::JobRuns.new(@db, "/project")
+    @runs = FunCi::Persistence::JobRuns.new(@db, JobCheckout.of("/project"))
     @id = @runs.claim(SOAK, commit: { sha: "abc1234", branch: "main" }, lock_file: "/soak.lock", now: Time.now)
   end
 
@@ -55,7 +56,14 @@ class TestActiveJobs < Minitest::Test
   end
 
   def test_should_know_each_running_run_of_a_job
-    assert_equal [@id], FunCi::Persistence::ActiveJobs.running_of(@db, "/project", "soak")
+    assert_equal [@id], FunCi::Persistence::ActiveJobs.running_of(@db, JobCheckout.of("/project"), "soak")
+  end
+
+  # Whoever holds the job's lock, which is the repository's, knows a run of it left running in any checkout is dead.
+  def test_should_know_a_running_run_of_a_job_another_checkout_of_its_repository_started
+    second = JobCheckout.of("/second", repository: "/project/.git")
+
+    assert_equal [@id], FunCi::Persistence::ActiveJobs.running_of(@db, second, "soak")
   end
 
   private

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "wall_clock_wait"
+require_relative "checkout"
 
 module FunCi
   module Jobs
@@ -12,6 +13,9 @@ module FunCi
 
     class Site
       def initialize(wait: WallClockWait.new, **given) = super
+
+      # The project as a checkout of its repository, which its job runs belong to.
+      def checkout = Checkout.new(project: project, repository: worktrees.repository)
     end
   end
 end

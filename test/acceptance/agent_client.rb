@@ -6,6 +6,7 @@ require "fun_ci/persistence/pipeline_run"
 require "fun_ci/persistence/stage_job"
 require "fun_ci/persistence/trunk_checks"
 require "fun_ci/persistence/trunk_fetches"
+require "fun_ci/jobs/checkout"
 require_relative "trigger_workspace"
 require_relative "../support/fake_git"
 require_relative "../support/fake_clock"
@@ -48,6 +49,7 @@ class AgentClient
   def jobs(*args) = agent("jobs", args)
   def cancel(*args) = agent("cancel", args)
   def job_project = @workspace.project_dir
+  def job_checkout = FunCi::Jobs::Checkout.new(project: job_project, repository: git.repository)
 
   # stages: { "lint" => "completed", "fast" => "running", ... }, in the order they started.
   def record_run(sha, branch: "main", project: @workspace.project_dir, stages: {})

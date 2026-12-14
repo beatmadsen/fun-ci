@@ -3,9 +3,10 @@
 require_relative "../../test_helper"
 require_relative "../../support/git_project"
 require "fun_ci/agent/git"
+require "fun_ci/pipeline/worktrees"
 
 # What agent commands ask the project's git: which commit a revision names,
-# its subject, and the project's top directory.
+# its subject, the project's top directory and its repository.
 class TestAgentGit < Minitest::Test
   def setup
     @project = GitProject.create
@@ -42,5 +43,17 @@ class TestAgentGit < Minitest::Test
     Dir.mkdir(File.join(@project.dir, "sub"))
 
     assert_equal File.realpath(@project.dir), FunCi::Agent::Git.new(File.join(@project.dir, "sub")).toplevel
+  end
+
+  # The repository a trigger records a job's runs under, so an agent reads them.
+  def test_should_name_the_repository_a_trigger_names_from_a_subdirectory
+    Dir.mkdir(File.join(@project.dir, "sub"))
+
+    assert_equal FunCi::Pipeline::Worktrees.new(@project.dir).repository,
+                 FunCi::Agent::Git.new(File.join(@project.dir, "sub")).repository
+  end
+
+  def test_should_name_no_repository_outside_one
+    Dir.mktmpdir { |dir| assert_nil FunCi::Agent::Git.new(dir).repository }
   end
 end

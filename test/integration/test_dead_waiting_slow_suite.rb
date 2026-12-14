@@ -35,7 +35,8 @@ class TestDeadWaitingSlowSuite < Minitest::Test
   private
 
   def poll(killer)
-    board = FunCi::Console::BoardData.new(@db, run_canceller: FunCi::Pipeline::RunCanceller.new(killer: killer))
+    canceller = FunCi::Pipeline::RunCanceller.new(killer: killer)
+    board = FunCi::Console::BoardData.new(@db, seams: FunCi::Console::BoardSeams.new(run_canceller: canceller))
     board.record_dead_slow_suites
   end
 end

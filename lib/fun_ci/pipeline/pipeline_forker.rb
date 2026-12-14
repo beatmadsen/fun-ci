@@ -53,14 +53,15 @@ module FunCi
       end
 
       # Which jobs are due, and when each one's turn comes, is read before any
-      # fork, which must not inherit the connection. fork: what starts each.
+      # fork, which must not inherit the connection. fork: what starts each,
+      # with the project's worktrees, whose repository is read once for both.
       def self.start_due_jobs(commit, db_path, fork: Jobs::JobFork.new(project: Dir.pwd, db_path: db_path))
-        due_jobs(db_path).each { |job, at| fork.start(job, commit, at: at) }
+        due_jobs(db_path, fork.checkout).each { |job, at| fork.start(job, commit, at: at) }
       end
 
-      def self.due_jobs(db_path)
+      def self.due_jobs(db_path, checkout)
         db = Persistence::Database.connection(db_path)
-        Jobs::DueJobs.new(Dir.pwd, db, now: Time.now).starts
+        Jobs::DueJobs.new(checkout, db, now: Time.now).starts
       ensure
         db&.close
       end

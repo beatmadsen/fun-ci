@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- A daily or weekly job runs once a day or once a week per repository, in
+  whichever checkout commits. Each git worktree of a repository, such as one
+  an agent makes for a task, used to find every job never run and start it
+  again. `fun-ci jobs`, `status`, `events` and the console show the job's
+  latest run in any checkout of the repository.
+
 ## [2.5.0] - 2026-11-11
 
 ### Added

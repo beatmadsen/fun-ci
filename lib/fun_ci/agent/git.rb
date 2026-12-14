@@ -6,7 +6,7 @@ require_relative "../pipeline/git_environment"
 module FunCi
   module Agent
     # The project's git, as agent commands ask it: which commit a revision
-    # names, that commit's subject, and the directory the project is in.
+    # names, that commit's subject, the directory the project is in, and its repository.
     class Git
       def initialize(dir)
         @dir = dir
@@ -15,6 +15,13 @@ module FunCi
       def resolve(rev) = git("rev-parse", "--verify", "--quiet", "#{rev}^{commit}")
       def subject(sha) = git("log", "-1", "--format=%s", sha).to_s
       def toplevel = File.realpath(git("rev-parse", "--show-toplevel"))
+
+      # The real path of the repository's git common directory, which every
+      # checkout of it shares (Pipeline::Worktrees#repository), or nil when git fails.
+      def repository
+        common = git("rev-parse", "--git-common-dir")
+        common && File.realpath(File.expand_path(common, @dir))
+      end
 
       # The branch checked out, as the git hooks name it: "" when HEAD is
       # detached, which trigger names (Pipeline::Commit).

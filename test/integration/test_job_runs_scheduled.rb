@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../test_helper"
+require_relative "../support/job_checkout"
 require "fun_ci/persistence/database"
 require "fun_ci/persistence/job_runs"
 require "fun_ci/persistence/active_jobs"
@@ -19,7 +20,7 @@ class TestJobRunsScheduled < Minitest::Test
 
   def setup
     setup_test_db
-    @runs = FunCi::Persistence::JobRuns.new(@db, "/p")
+    @runs = FunCi::Persistence::JobRuns.new(@db, JobCheckout.of("/p"))
     @id = @runs.claim(SOAK, commit: { sha: "a" * 40, branch: "main" }, lock_file: "/soak.lock", now: NOW)
     @runs.wait_until(@id, LATER)
   end

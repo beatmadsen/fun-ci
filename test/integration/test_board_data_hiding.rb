@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require_relative "../test_helper"
+require_relative "../support/fake_git"
+require_relative "../support/job_checkout"
 require "fun_ci/console/board_data"
 require "fun_ci/persistence/database"
 require "fun_ci/persistence/job_runs"
@@ -32,8 +34,9 @@ class TestBoardDataHiding < Minitest::Test
   # A run begun before the snooze doesn't end it: the snooze is from the clock's now, not the wall's.
   def test_should_snooze_a_job_from_now
     later = board(clock: -> { Time.now + 60 })
-    FunCi::Persistence::JobRuns.new(@db, @project).claim(SOAK, commit: { sha: "abc1234", branch: "main" },
-                                                               lock_file: "/soak.lock", now: Time.now + 30)
+    FunCi::Persistence::JobRuns.new(@db, JobCheckout.of(@project))
+                               .claim(SOAK, commit: { sha: "abc1234", branch: "main" }, lock_file: "/soak.lock",
+                                            now: Time.now + 30)
     later.hide_job(job_row, "snoozed")
 
     assert_equal ["snoozed"], later.jobs(later.runs).map(&:hidden)
@@ -116,7 +119,9 @@ class TestBoardDataHiding < Minitest::Test
   end
 
   def board(clock: -> { Time.now }, page_size: 15)
-    FunCi::Console::BoardData.new(@db, clock: clock, page_size: page_size)
+    checkouts = FunCi::Console::CheckoutLookup.new(git: ->(dir) { FakeGit.new(dir) })
+    FunCi::Console::BoardData.new(@db, page_size: page_size,
+                                       seams: FunCi::Console::BoardSeams.new(clock: clock, checkouts: checkouts))
   end
 
   def job_row = board.jobs(board.runs).first

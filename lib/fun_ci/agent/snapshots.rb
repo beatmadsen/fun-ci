@@ -9,6 +9,7 @@ require_relative "trunk_json"
 require_relative "job_events"
 require_relative "../jobs/state"
 require_relative "../persistence/job_runs"
+require_relative "../jobs/checkout"
 
 module FunCi
   module Agent
@@ -20,7 +21,7 @@ module FunCi
         project = git.toplevel
         @db = db
         @runs = Persistence::ProjectRuns.new(db, project)
-        @job_runs = Persistence::JobRuns.new(db, project)
+        @job_runs = Persistence::JobRuns.new(db, Jobs::Checkout.new(project: project, repository: git.repository))
         @trunk = TrunkReading.new(db, project, clock, TrunkReading::UNREAD)
       end
 
