@@ -3,6 +3,7 @@
 require "tmpdir"
 require "fileutils"
 require_relative "output_window"
+require_relative "stage_dir_owner"
 require_relative "../persistence/state_dir"
 
 module FunCi
@@ -17,19 +18,10 @@ module FunCi
       # Removes the directories of processes that died before removing their own.
       def self.create(root = default_root)
         FileUtils.mkdir_p(root)
-        Dir.children(root).reject { |name| alive?(name.to_i) }.each { |name| FileUtils.rm_rf(File.join(root, name)) }
+        gone = Dir.children(root).select { |name| StageDirOwner.gone?(name) }
+        gone.each { |name| FileUtils.rm_rf(File.join(root, name)) }
         new(Dir.mktmpdir("#{Process.pid}-", root))
       end
-
-      def self.alive?(pid)
-        Process.kill(0, pid)
-        true
-      rescue Errno::ESRCH
-        false
-      rescue Errno::EPERM
-        true
-      end
-      private_class_method :alive?
 
       def initialize(path)
         @path = path
