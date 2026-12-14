@@ -16,12 +16,15 @@ require "fun_ci/pipeline/repository_record"
 # crosses the fork is here: what the job is told, which jobs are due and
 # what a run records are each pinned where they are decided
 # (test_job_run.rb, test_due_jobs.rb, test_job_recorder.rb), and that the
-# post-commit hook's `trigger --background` starts them in test_pipeline_forker_jobs.rb.
+# post-commit hook's `trigger --background` starts them, and their runs are
+# recorded completed, in test_pipeline_forker_jobs.rb.
 class TestJobFork < Minitest::Test
   include ProcessDeadline
 
+  # A Ruby that starts without the gems Bundler's RUBYOPT would load into it: several times faster.
+  BARE_RUBY = "env -u RUBYOPT ruby --disable-gems"
   # What the job's script writes down: where it runs, its session and its process group.
-  TOLD = "$(pwd -P) $(ruby -e 'print Process.getsid') $(ruby -e 'print Process.getpgrp')"
+  TOLD = "$(pwd -P) $(#{BARE_RUBY} -e 'print Process.getsid, %( ), Process.getpgrp')".freeze
 
   def setup
     @dir = Dir.mktmpdir("job-fork")
@@ -39,12 +42,6 @@ class TestJobFork < Minitest::Test
   def teardown
     FileUtils.rm_rf(@dir)
     @project.remove
-  end
-
-  def test_should_record_the_job_run_completed
-    forked_to_the_end
-
-    assert_equal "completed", latest[:status]
   end
 
   def test_should_run_the_job_in_its_own_worktree
@@ -104,7 +101,7 @@ class TestJobFork < Minitest::Test
   def job_that_kills_its_runner
     File.mkfifo(fifo)
     lock = %("#{File.join(jobs_root, "mutation.lock")}")
-    look = "ruby -e 'print(File.open(ARGV[0]).flock(File::LOCK_EX | File::LOCK_NB) ? \"free\" : \"held\")'"
+    look = "#{BARE_RUBY} -e 'print(File.open(ARGV[0]).flock(File::LOCK_EX | File::LOCK_NB) ? \"free\" : \"held\")'"
     gone = "while kill -0 $PPID 2>/dev/null; do sleep 0.01; done"
     @project.write(".fun-ci/daily/mutation.sh", "#!/bin/sh\nkill -9 $PPID\n#{gone}\n#{look} #{lock} > '#{fifo}'\n",
                    mode: 0o755)

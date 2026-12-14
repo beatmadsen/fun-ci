@@ -1,85 +1,92 @@
 # frozen_string_literal: true
 
 require_relative "../../test_helper"
-require_relative "../../support/trunk_repos"
+require_relative "../../support/imported_repo"
 require "fun_ci/trunk/git"
 
-# The git the trunk check asks, against real repositories.
+# The git the trunk check asks, against real repositories. Counting the
+# commits each side lacks, and rev, are read on a real clone in
+# TestTrunkLocal and TestTrunkCheckerOnRealGit.
 class TestTrunkGit < Minitest::Test
-  def setup
-    @repos = TrunkRepos.create
-    @git = FunCi::Trunk::Git.new(@repos.project)
-  end
+  SEEDED_AT = 1_700_000_000
+  TRUNK_MOVED_AT = 1_700_000_500
+  OWN_TRUNK_MADE_AT = 1_700_000_300
+  TRUNK = "refs/remotes/origin/main"
+  WORK = "refs/heads/feat/cart"
 
-  def teardown = @repos.remove
-
-  def conflicting
-    @repos.upstream("shared.txt" => "one\nTWO\nthree\n")
-    sha = @repos.work("shared.txt" => "one\n2\nthree\n")
-    @repos.git(@repos.project, "fetch", "-q")
-    sha
-  end
-
-  def test_should_count_the_commits_each_side_has_that_the_other_lacks
-    @repos.upstream("a.txt" => "a\n")
-    sha = @repos.work("b.txt" => "b\n")
-    @repos.git(@repos.project, "fetch", "-q")
-
-    assert_equal "1\t1\n", @git.counts(sha, "refs/remotes/origin/main").out
-  end
+  def setup = @repo = ImportedRepo.create
+  def teardown = @repo.remove
 
   def test_should_list_the_remotes_branches_and_default_branches
-    @repos.work("b.txt" => "b\n")
+    conflicting
+    @repo.git("remote", "add", "origin", File.join(@repo.dir, "remote.git"))
+    @repo.git("symbolic-ref", "refs/remotes/origin/HEAD", TRUNK)
 
     assert_equal FunCi::Trunk::Refs.new(remotes: ["origin"], branches: %w[feat/cart main origin/main],
-                                        heads: { "origin" => "main" }), @git.refs
+                                        heads: { "origin" => "main" }), git.refs
+  end
+
+  def test_should_name_no_default_branch_for_a_remote_without_one
+    conflicting
+    @repo.git("remote", "add", "origin", File.join(@repo.dir, "remote.git"))
+
+    assert_equal({}, git.refs.heads)
   end
 
   def test_should_leave_no_object_behind_when_merging
-    @repos.upstream("shared.txt" => "one\nTWO\nthree\n")
-    sha = @repos.work("shared.txt" => "one\n2\nthree\n")
-    @repos.git(@repos.project, "fetch", "-q")
-    before = @repos.git(@repos.project, "count-objects")
-    @git.merge_tree(sha, "refs/remotes/origin/main")
+    conflicting
+    before = @repo.git("count-objects")
+    git.merge_tree(WORK, TRUNK)
 
-    assert_equal before, @repos.git(@repos.project, "count-objects")
+    assert_equal before, @repo.git("count-objects")
   end
 
   def test_should_give_git_s_messages_about_a_conflict
-    sha = conflicting
+    conflicting
 
-    assert_includes @git.explain(sha, "refs/remotes/origin/main").messages,
-                    "CONFLICT (content): Merge conflict in shared.txt"
+    assert_includes git.explain(WORK, TRUNK).messages, "CONFLICT (content): Merge conflict in shared.txt"
   end
 
   def test_should_give_each_conflicted_file_as_the_merge_leaves_it
-    sha = conflicting
+    conflicting
 
-    assert_match(/<<<<<<< .*\n2\n=======\nTWO\n>>>>>>> /,
-                 @git.explain(sha, "refs/remotes/origin/main").files["shared.txt"])
+    assert_match(/<<<<<<< .*\n2\n=======\nTWO\n>>>>>>> /, git.explain(WORK, TRUNK).files["shared.txt"])
   end
 
   def test_should_leave_no_object_behind_when_explaining
-    sha = conflicting
-    before = @repos.git(@repos.project, "count-objects")
-    @git.explain(sha, "refs/remotes/origin/main")
+    conflicting
+    before = @repo.git("count-objects")
+    git.explain(WORK, TRUNK)
 
-    assert_equal before, @repos.git(@repos.project, "count-objects")
+    assert_equal before, @repo.git("count-objects")
   end
 
   def test_should_name_no_top_directory_outside_a_repository
-    assert_nil FunCi::Trunk::Git.new(File.join(@repos.project, "..")).toplevel
-  end
-
-  def test_should_answer_the_sha_a_ref_names
-    assert_equal @repos.git(@repos.project, "rev-parse", "origin/main").strip, @git.rev("refs/remotes/origin/main")
-  end
-
-  def test_should_answer_nothing_for_a_ref_that_does_not_exist
-    assert_nil @git.rev("refs/remotes/origin/nosuch")
+    assert_nil FunCi::Trunk::Git.new(Dir.tmpdir).toplevel
   end
 
   def test_should_say_when_a_ref_last_moved
-    assert_in_delta Time.now, @git.moved_at("refs/remotes/origin/main"), 60
+    conflicting
+
+    assert_equal Time.at(TRUNK_MOVED_AT), git.moved_at(TRUNK)
+  end
+
+  def test_should_say_when_its_commit_was_made_for_a_ref_git_keeps_no_log_of
+    @repo.commit("refs/fun-ci/trunk/origin/main", { "a.txt" => "a\n" }, at: OWN_TRUNK_MADE_AT)
+         .import(moved_at: TRUNK_MOVED_AT)
+
+    assert_equal Time.at(OWN_TRUNK_MADE_AT), git.moved_at("refs/fun-ci/trunk/origin/main")
+  end
+
+  private
+
+  def git = FunCi::Trunk::Git.new(@repo.dir)
+
+  # The trunk and the work both change the seed's second line.
+  def conflicting
+    @repo.commit("refs/heads/main", { "shared.txt" => "one\ntwo\nthree\n" }, at: SEEDED_AT)
+         .commit(TRUNK, { "shared.txt" => "one\nTWO\nthree\n" }, at: SEEDED_AT + 1, from: "refs/heads/main")
+         .commit(WORK, { "shared.txt" => "one\n2\nthree\n" }, at: SEEDED_AT + 2, from: "refs/heads/main")
+         .import(moved_at: TRUNK_MOVED_AT)
   end
 end

@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../../test_helper"
-require_relative "../../support/git_project"
+require_relative "../../support/imported_repo"
 require "fun_ci/pipeline/worktrees"
 require "fun_ci/persistence/state_dir"
 
@@ -11,10 +11,10 @@ require "fun_ci/persistence/state_dir"
 # but not untracked files. The pool hands out the path (test_worktree_pool),
 # and SlotRun runs the stages there (test_slot_run_processes).
 class TestWorktrees < Minitest::Test
+  MADE_AT = 1_700_000_000
+
   def setup
-    @project = GitProject.create
-    @project.write(".gitignore", "vendor/cache/\n")
-    @first, @second = %w[first second].map { |value| commit_value(value) }
+    @project = ImportedRepo.create
     @worktrees = FunCi::Pipeline::Worktrees.new(@project.dir)
   end
 
@@ -34,8 +34,9 @@ class TestWorktrees < Minitest::Test
   end
 
   def test_should_give_every_git_worktree_of_a_repository_the_same_slots
+    first, = history
     other = File.join(Dir.mktmpdir("other"), "checkout")
-    @project.git("worktree", "add", "--detach", other, @first)
+    @project.git("worktree", "add", "--detach", other, first)
 
     assert_equal @worktrees.root, FunCi::Pipeline::Worktrees.new(other).root
   ensure
@@ -43,7 +44,7 @@ class TestWorktrees < Minitest::Test
   end
 
   def test_should_give_another_repository_slots_of_its_own
-    twin = GitProject.create
+    twin = ImportedRepo.create
 
     refute_equal @worktrees.root, FunCi::Pipeline::Worktrees.new(twin.dir).root
   ensure
@@ -51,24 +52,30 @@ class TestWorktrees < Minitest::Test
   end
 
   def test_should_say_it_made_the_slot_s_worktree_the_first_time
-    assert @worktrees.check_out(slot, @first)
+    first, = history
+
+    assert @worktrees.check_out(slot, first)
   end
 
   def test_should_say_it_made_nothing_when_it_reuses_a_slot
-    @worktrees.check_out(slot, @first)
+    first, second = history
+    @worktrees.check_out(slot, first)
 
-    refute @worktrees.check_out(slot, @second)
+    refute @worktrees.check_out(slot, second)
   end
 
   def test_should_check_out_the_commit_asked_for_not_head
-    @worktrees.check_out(slot, @first)
+    first, = history
+    @worktrees.check_out(slot, first)
 
     assert_equal "first\n", File.read(File.join(slot, "value.txt"))
   end
 
   def test_should_check_out_committed_content_not_the_working_tree_s_edits
-    @project.write("value.txt", "edited, not committed\n")
-    @worktrees.check_out(slot, @second)
+    _, second = history
+    @project.git("reset", "-q", "--hard")
+    File.write(File.join(@project.dir, "value.txt"), "edited, not committed\n")
+    @worktrees.check_out(slot, second)
 
     assert_equal "second\n", File.read(File.join(slot, "value.txt"))
   end
@@ -101,16 +108,20 @@ class TestWorktrees < Minitest::Test
 
   def slot = File.join(@worktrees.root, "slot-0")
 
-  def commit_value(value)
-    @project.write("value.txt", "#{value}\n")
-    @project.commit(value)
+  # Two commits on main, which ignores vendor/cache/; answers their SHAs, the first first.
+  def history
+    @project.commit("refs/heads/first", { ".gitignore" => "vendor/cache/\n", "value.txt" => "first\n" }, at: MADE_AT)
+            .commit("refs/heads/main", { "value.txt" => "second\n" }, at: MADE_AT + 1, from: "refs/heads/first")
+            .import(moved_at: MADE_AT + 1)
+    @project.git("rev-parse", "refs/heads/first", "refs/heads/main").split
   end
 
   # The first run leaves a cache and a stray file behind; the next checks out the second commit.
   def reuse_slot
-    @worktrees.check_out(slot, @first)
+    first, second = history
+    @worktrees.check_out(slot, first)
     FileUtils.mkdir_p(File.join(slot, "vendor", "cache"))
     FileUtils.touch([File.join(slot, "vendor", "cache", "marker"), File.join(slot, "scratch.txt")])
-    @worktrees.check_out(slot, @second)
+    @worktrees.check_out(slot, second)
   end
 end
