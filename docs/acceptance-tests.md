@@ -140,8 +140,11 @@ All tests here are integration tests against a real temporary git repository.
 
 ### 1.11 Worktrees are cleaned up with `fun-ci prune`
 **When** `fun-ci prune` runs with no pipeline active
-**Then** all fun-ci worktrees and their admin entries (`git worktree prune`) are removed.
+**Then** all fun-ci worktrees are removed, each with git's entry for it
+(`git worktree remove`)
 **And** so are those a fun-ci before 2.4 kept under `.git/fun-ci/`.
+*Note:* not `git worktree prune`, which would also drop the user's own entries
+for worktrees on a disk that isn't mounted (14.20).
 
 ### 1.12 Cancelling from the console stops the run
 **Given** a running pipeline, in its foreground stages or its background slow
@@ -1286,3 +1289,215 @@ this console and the next one opened on this machine.
 stripe, saying `snoozed until its next run` or `ignored`, needing you no
 more; `h` on it brings it back at once.
 **And** the agent commands say of the branch what they said.
+
+## 14. Cleaning up after itself
+
+fun-ci gives everything it keeps an end: rows by count and with their
+checkout, caches once nothing will use them, a process's files and children
+with the process (`architecture.md`, State and its lifetimes, whose inventory
+names each kind of state and its remover). `fun-ci prune --leftovers` removes
+the leftovers of the whole machine, and a background run starts the same
+cleanup once a day. Nothing here removes an entry fun-ci didn't make, or one a
+process holds. "Process" marks the tests in `test/integration/process/`.
+
+### 14.1 A lock file is removed only while nobody holds it, and nobody holds one that was removed
+**Given** a lock file of fun-ci's, and a taker that opened it just before a
+remover unlinked it
+**When** the taker gets its lock
+**Then** it sees that the path no longer names the file it holds, and takes
+the file the path names now, so no two processes ever hold one lock on two
+files
+**And** a remover leaves a lock file someone holds, and unlinks a free one
+only after the thing it guards is gone, while still holding it.
+
+### 14.2 A project folder names its repository
+**Given** a repository whose run took a slot, a job's lock or a branch's turn
+**Then** its project folder holds `repository`, naming the repository's git
+directory, written before the first lock and again whenever it differs
+**And** a folder fun-ci 2.5.0 made, which has no record, is traced to its
+repository through the `.git` file of a worktree in it
+**And** a record whose digest doesn't match the folder's name names nothing.
+
+### 14.3 The inventory names every kind of leftover the catalogue knows
+**Then** each kind the catalogue walks is named `Kinds::<Name>` in the
+inventory table of `architecture.md`, and a policy test fails on one that
+isn't.
+
+### 14.4 `fun-ci prune --leftovers --dry-run` lists every leftover and writes nothing
+**Given** leftovers of several kinds, in several projects' folders and in the
+database
+**When** `fun-ci prune --leftovers --dry-run` runs, in any directory
+**Then** it prints a line per leftover, `<size>  <place>  <reason>`, the place
+relative to the state folder (absolute for a `.git/fun-ci/` and a checkout),
+and database rows as counts (`4,812 runs`), then the total
+(`Total: 1.1G and rows of 104 checkouts`), the worktrees kept as caches
+(`Kept: 5 worktrees in use as caches`) and the last daily cleanup of 14.19
+(`Last daily cleanup: 2026-12-14 09:12, 3 removed`, or its error)
+**And** it writes nothing: no database made or migrated, no folder, no lock
+file
+**And** with no leftovers it prints `No leftovers.`
+*Note:* sizes are those `du -h` gives, from `lstat`'s blocks, never following
+a link.
+
+### 14.5 A branch's turn files are a leftover once nobody holds them and the branch has had no slow suite for a day
+**Given** a branch's `slow/<16 hex>.lock` and its queue folder, both
+unchanged for more than a day and held by nobody
+**Then** the dry run lists them
+**And** turn files someone holds, or a slow suite used within the day, are not
+listed.
+
+### 14.6 A stage's folder is a leftover once its process is gone
+**Given** a folder under `stages/` named for a process that no longer exists,
+and one named for a living process
+**Then** the first is a leftover and the second is not.
+
+### 14.7 A run whose process died is recorded
+**Given** a run whose trigger's process is gone while its fast suite is
+`running`, and another whose trigger died before any stage started
+**When** the console polls, an agent command reads the runs, or the cleanup
+runs
+**Then** the first run's unfinished stages are recorded failed, their
+evidence saying their process died, and the run is settled
+**And** the second run is recorded cancelled
+**And** a run whose trigger's pid now names a process that started after the
+run was recorded counts as died, and a run whose trigger lives is left as it
+is.
+*Note:* the slow suite, which has a process of its own, is 8.3's. Nothing
+recorded these runs before, so a stage stayed `running` for weeks.
+
+### 14.8 Nothing a command leaves in its process group outlives it (process)
+**Given** a stage, a job, a trunk fetch or an extractor that starts a child in
+its process group, then ends
+**Then** the child is stopped when the command ends, whether it passed or
+failed
+**And** a child that started a session of its own is left running
+**And** a command whose leader closed its output and runs on is held to its
+budget and stopped as an overrun.
+*Note:* a child left in a job's group inherits the job's lock, so the job
+reads as running and is never due again.
+
+### 14.9 `fun-ci prune --leftovers` removes the leftovers and nothing else
+**When** `fun-ci prune --leftovers` runs
+**Then** it removes each leftover the dry run lists, printing the dry run's
+lines as it goes, and nothing else
+**And** one in use is skipped and named (`Skipped, in use: <place>`)
+**And** a worktree in use as a cache is never removed, nor an entry fun-ci
+didn't make, such as a project's link beside the slots
+**And** an error removing one is reported and the others go on; it exits 0,
+and 1 only when the database can't be opened.
+
+### 14.10 A project folder with no worktree, unused for a week, is emptied of fun-ci's entries
+**Given** a project folder holding no worktree, whose lock files, queue
+folders and record are all older than a week
+**Then** fun-ci's entries in it are leftovers, each removed under its lock
+**And** the folder goes once nothing else is in it; an entry fun-ci didn't
+make stays, and so do the folders holding it.
+
+### 14.11 A slot beyond the pool is a leftover once untaken for a day
+**Given** a repository whose checkouts' largest `worktree_slots` is 1 (2 where
+none sets it), and its `slot-1` untaken for two days
+**Then** `slot-1`'s worktree, lock and waiting mark are leftovers
+**And** a slot beyond the pool taken within the day is not, as a slow suite
+waiting its turn takes one; a slot within the pool never is.
+
+### 14.12 A job that no checkout and no local branch has is a leftover once untaken for two weeks
+**Given** a job's worktree and lock, whose script is in no checkout of the
+repository and in no local branch's head, untaken for two weeks
+**Then** its worktree, lock, job runs, their raw output and its hidden row are
+leftovers
+**And** a job whose script a branch's head still has is not, though no
+checkout has it
+**And** an entry in `jobs/` that isn't a job's worktree (a link, or a folder
+whose `.git` doesn't name the repository) never is.
+
+### 14.13 The folder of a repository that is gone is a leftover once unused for a week
+**Given** a project folder traced to a repository that no longer exists, and
+nothing in it used for a week
+**Then** the folder is a leftover, listed with its size; its worktrees go with
+their folders, its locks under the protocol of 14.1, and the folder itself
+unless an entry fun-ci didn't make stays
+**And** a repository under `/Volumes`, `/media`, `/run/media` or `/mnt` is not
+gone while it is missing, since its disk may be away
+**And** a repository that moved is a new one, with a folder of its own; the
+old folder goes as a gone repository's.
+
+### 14.14 The folders a fun-ci before 2.4 kept in the repository's git directory are leftovers
+**Given** a repository whose git directory holds `fun-ci/`, with worktrees or
+only lock files
+**Then** its worktrees are leftovers, each removed with git's entry for it,
+and so are its locks and folders.
+
+### 14.15 Every row of a checkout gone and unused for a week is a leftover, with its raw output
+**Given** a checkout's path that no longer exists, whose newest run, job run
+and trunk check are more than a week old
+**Then** the dry run lists the checkout once, with counts of its rows, and
+the cleanup removes its runs and their stages, trunk checks, trunk fetch
+claims, job runs, hidden branches and hidden jobs, with their raw output
+**And** not while one of its runs or job runs is unfinished, not under a
+mount root (14.13), and not when its newest run, job run or trunk check is
+from the last week.
+
+### 14.16 Raw output whose row is gone is a leftover
+**Given** `raw/<id>.gz` with no stage row, and `raw-jobs/<id>.gz` with no job
+run
+**Then** both are leftovers, and raw output whose row exists is not.
+
+### 14.17 A checkout keeps its newest 1,000 runs and the runs its board shows
+**Given** a checkout with more than 1,000 final runs
+**Then** runs beyond its newest 1,000 go a commit at a time, all the runs of
+a branch and commit together and only when all are beyond, except the newest
+run of each of the branches its board can show
+**And** with them go the trunk checks of commits with no run left in the
+checkout, and the hidden rows of branches with none
+**And** each remaining commit keeps its place (9.20), and no unfinished run
+goes
+**And** evidence beyond the newest 50 runs and raw output beyond the newest
+10 go as 10.3 and 10.6 say, for checkouts that no longer run too.
+
+### 14.18 `prune --leftovers` gives the database file back its free space once a quarter of it is free and nothing runs
+**Given** a database a quarter of whose pages are free
+**When** `fun-ci prune --leftovers` runs with no run or job active
+**Then** the file shrinks
+**And** with a run or job active, or under `--daily`, it doesn't.
+
+### 14.19 Once a day, a background run starts the cleanup after its foreground stages
+**Given** a day since the last cleanup was claimed
+**When** a background run (`fun-ci trigger --background`) has run its
+foreground stages
+**Then** it starts `fun-ci prune --leftovers --daily` at the jobs' priority
+(13.27), in a process group of its own, and doesn't wait for it
+**And** the cleanup claims the day once for the machine, starts no removal
+after 60 s, leaves the database's free pages, and keeps the count of its
+removals and any error, which the dry run shows
+**And** the first cleanup comes a day after the state is set up, a foreground
+`fun-ci trigger` starts none, and no cleanup changes a verdict or delays the
+trigger.
+
+### 14.20 `fun-ci prune` in a project removes its worktrees and fun-ci's other entries, and only those
+**When** `fun-ci prune` runs in a project with nothing running
+**Then** it removes the project's worktrees, each with git's entry for it,
+fun-ci's other entries in its folder (locks, waiting marks, turn files, the
+record) and its old `.git/fun-ci/`, and says how many worktrees it removed
+**And** an entry fun-ci didn't make stays, and no lock file is made for it;
+git's entries for the user's own worktrees stay too, those on a disk that
+isn't mounted included
+**And** while a run or a job holds one of the project's locks it refuses and
+removes nothing
+**And** `--dry-run` lists the entries with their sizes and removes nothing.
+
+### 14.21 The console's log keeps its newest half once past 1 MB
+**Given** a `.fun-ci/console.log` over 1 MB
+**When** the console starts
+**Then** the log keeps its newest half, from the start of a line
+**And** a smaller log is left as it is.
+
+### 14.22 A daily or weekly job runs once a period per repository
+**Given** two checkouts of one repository, and a daily job whose latest run,
+in one of them, started an hour ago
+**When** a commit in the other starts its due jobs
+**Then** the job is not due; it is due a day after its latest run in any
+checkout of the repository
+**And** `fun-ci jobs`, `status` and the console show the repository's latest
+run of the job.
+*Note:* each short-lived checkout, such as an agent's worktree, found every
+daily job never run and started it.

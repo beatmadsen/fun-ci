@@ -254,6 +254,8 @@ same problem if you switch branches while it runs.
   moved to init before the kill.
 - `StalePipelineCanceller` also releases the slots of the runs it cancels.
   Slots whose lock names a dead pid are reclaimed.
+- A slot's lifetime, the leftovers of slots beyond the pool, and
+  `fun-ci prune` are in State and its lifetimes.
 - Pool size defaults to 2 and is configurable in `.fun-ci/config`.
 - **A slow suite waiting its branch's turn keeps its slot but takes no place
   in the pool.** It runs in its slot's checkout, against what its build
@@ -580,6 +582,233 @@ weekly jobs).
   for two more keys at 60 columns, and the question is where the two are told
   apart. *Rejected:* showing the hidden jobs whenever the cursor is among the
   jobs, which left them on screen until the cursor moved away.
+
+## State and its lifetimes
+
+Problem: fun-ci kept everything it ever made. The worktrees of slots the pool
+no longer hands out, the turn files of branches deleted long ago, the locks of
+jobs that no longer exist, the folders of repositories that are gone and the
+rows of every checkout that ever ran all stayed for good. `fun-ci prune`
+reached only the project it was run in, all or nothing, live caches included.
+§14 of `acceptance-tests.md` gives each kind of state an end
+(`lib/fun_ci/leftovers/`).
+
+Every piece of state fun-ci makes now has one of three lifetimes:
+
+- *Kept*: the database's rows and the raw output beside them, the record
+  that agents and the console read, and the console's log. They go by rules
+  of count and age, and with their checkout, never because space ran short.
+- *Cached*: the project folders, their worktrees and their lock files. They
+  hold nothing that can't be made again and are kept so the next run starts
+  warm. Each goes once nothing will use it, and never while a process holds
+  it.
+- *Scoped*: a stage's folder, a waiting slow suite's ticket, a merge check's
+  scratch, a command's processes. Each belongs to one process and ends with
+  it; one left by a process that died is a leftover.
+
+Two more appear in the inventory: state a fun-ci before 2.4 left, which
+nothing uses any more, and state that isn't fun-ci's, which fun-ci leaves
+alone.
+`$STATE` is the state folder (`$XDG_STATE_HOME/fun-ci`, else
+`~/.local/state/fun-ci`). The removers' kind names are classes under
+`FunCi::Leftovers::Kinds`, and a policy test (acceptance-tests.md, 14.3)
+holds every kind the catalogue walks to a `Kinds::<Name>` in this table.
+
+| Kind of state | Where | Lifetime | Ends when | Removed by |
+|---|---|---|---|---|
+| The database | `$STATE/db.sqlite3`, `-wal`, `-shm`, `.setup-lock` | kept | never; its free space returns once a quarter of it is free | `Kinds::FreePages` (`prune --leftovers`) |
+| A run and its stages | `pipeline_runs`, `stage_jobs` | kept | beyond its checkout's newest 1,000 and not a board row; its checkout gone a week | `Kinds::OldRuns`; `Kinds::GoneCheckouts` |
+| A failed stage's evidence, tail, failures | `stage_jobs` columns | kept | its run beyond its checkout's newest 50 | `Persistence::Retention` as a run begins; `Kinds::OldRuns` for checkouts that no longer run |
+| A stage's raw output | `$STATE/raw/<id>.gz` | kept | its run beyond its checkout's newest 10; its row gone | `Persistence::Retention`; `Kinds::StrayOutputs` |
+| A job run and its raw output | `job_runs`, `$STATE/raw-jobs/<id>.gz` | kept | beyond its job's newest 10; its job gone; its checkout gone | `Persistence::JobRuns`; `Kinds::GoneJobs`; `Kinds::GoneCheckouts`; `Kinds::StrayOutputs` |
+| A check against the trunk | `trunk_checks` | kept | no run of its commit left in its checkout; its checkout gone | `Kinds::OldRuns`; `Kinds::GoneCheckouts` |
+| A trunk fetch's claim | `trunk_fetches` | kept | its checkout gone | `Kinds::GoneCheckouts` |
+| A hidden branch | `hidden_branches` | kept | no run of it left; its checkout gone | `Kinds::OldRuns`; `Kinds::GoneCheckouts` |
+| A hidden job | `hidden_jobs` | kept | its job gone; its checkout gone | `Kinds::GoneJobs`; `Kinds::GoneCheckouts` |
+| The daily cleanup's claim | `leftover_sweeps`, one row | kept | never (overwritten daily) | none |
+| An unfinished run or job run | its rows | scoped (its process) | its process ends; one that died is recorded failed or cancelled, not removed | `Pipeline::RunCanceller` (console, agent commands); `Kinds::DeadRuns` |
+| A stage's folder | `$STATE/stages/<pid>-*` | scoped (the stage's process) | the stage ends | `Pipeline::StageExecution`; `Pipeline::StageDir.create`; `Kinds::StageFolders` |
+| A project folder and its record | `$STATE/projects/<repo>-<digest>/`, `repository` | cached | its repository gone a week; no worktree in it and nothing used a week | `Kinds::GoneRepositories`; `Kinds::BareFolders` |
+| A slot: worktree, lock, waiting mark | `projects/*/worktrees/slot-N`, `slot-N.lock`, `waiting/slot-N.lock` | cached | beyond the pool and untaken a day; its repository gone | `Kinds::SlotsBeyondPool`; `Kinds::GoneRepositories`; `fun-ci prune` |
+| A job's worktree and lock | `projects/*/jobs/<name>`, `<name>.lock` | cached | its job in no checkout and no branch, untaken two weeks; its repository gone | `Kinds::GoneJobs`; `Kinds::GoneRepositories`; `fun-ci prune` |
+| A branch's turn files | `projects/*/slow/<16 hex>.lock`, `slow/<16 hex>/` | cached | no slow suite of the branch for a day | `Kinds::BranchTurns`; `fun-ci prune` |
+| A waiting slow suite's ticket | `slow/<16 hex>/<place>-<id>.lock` | scoped (the waiting slow suite) | its wait ends; its process died | `Pipeline::TurnQueue`; `Kinds::BranchTurns` |
+| Folders of fun-ci before 2.4 | `<git common dir>/fun-ci/` | none: left over since 2.4 | found | `Kinds::LegacyFolders`; `fun-ci prune` |
+| git's entry for a fun-ci worktree | `<git common dir>/worktrees/<id>` | cached, with its worktree | its worktree removed | `git worktree remove` as fun-ci removes the worktree; git's own prune for a moved repository's |
+| The fetched trunk tip | `refs/fun-ci/trunk/<remote>/<branch>` | cached | with the repository (left: one per trunk ever configured) | none |
+| A merge check's objects | `Dir.mktmpdir("fun-ci-merge")`, temp folder | scoped (the check) | the check ends | `Trunk::Git`; the OS for a killed process's |
+| `fun-ci extract`'s scratch | temp folder | scoped (the command) | the command ends | `Evidence::ExtractCommand` |
+| The git-lfs pre-push hook's ref list | `mktemp`, temp folder | scoped (the hook) | the hook ends | the hook's `trap` |
+| A command's processes (stage, job, trunk fetch, extractor) | its process group | scoped (the command) | it ends: the rest of its group is killed; cancel or overrun: the group and its escapees | `Pipeline::ProcessRunner`, `Pipeline::GroupKill`, `Evidence::CommandRunner` |
+| The background run, slow suite, job and cleanup processes | processes | scoped | their work ends | themselves; `Pipeline::RunCanceller` cancels |
+| The console's log | `<checkout>/.fun-ci/console.log` | kept | newest half kept once past 1 MB, at console start | `Console::ConsoleLog` |
+| Stages' own temp files | the temp folder (`TMPDIR`) | not fun-ci's: the project's tools make them | the OS empties it (macOS: files older than 3 days) | the OS |
+| `$STATE/fun-ci.db` | state folder | not fun-ci's: no version made it | none | left; the user's to delete |
+
+Not state: `.fun-ci/` scripts and config (`init`), the hooks
+(`install-hooks`), `.fun-ci/.gitignore` (console). These are the project's
+files.
+
+**Decisions:**
+
+- **fun-ci's entries in a project folder are known by exact name; anything
+  else there is the project's.** A project's own scripts put entries beside
+  fun-ci's: a CI script that links sibling repositories into the parent folder
+  of whichever checkout it runs in puts its links in `worktrees/` when it runs
+  in a slot, and in `jobs/` when it runs in a job. `fun-ci prune` once
+  globbed `jobs/*` and took such a link for a job's worktree: it removed the
+  link and left a lock file named after it. So fun-ci claims only these,
+  under `projects/<repository>-<digest>/`:
+  - `worktrees/slot-<N>` folders and `worktrees/slot-<N>.lock`;
+  - `worktrees/waiting/slot-<N>.lock`;
+  - `jobs/<name>` folders whose `.git` file names the repository, and
+    `jobs/<name>.lock`, `<name>` being a job's name (`Jobs::Folders::NAME`);
+  - `slow/<16 hex>.lock`, and `slow/<16 hex>/` with its tickets
+    (`<place>-<id>.lock`, each made as `<place>-<id>.lock.<pid>.new`, then
+    renamed);
+  - `repository`, the record.
+
+  A lock file is empty or holds a pid. Anything else is the project's and
+  stays, and so does the folder holding it.
+- **Removing a lock file never leaves two holders.** A taker opens a lock
+  file, then locks it. A remover that unlinked the file between the two would
+  leave that taker holding a file no path names, while the next taker made a
+  new file and locked that one. So a taker (`Pipeline::LockFile.take`) checks
+  after its lock that the path still names the file it holds (device and
+  inode) and starts again when it doesn't; a remover
+  (`LockFile.remove_if_free`) locks without waiting, removes the thing the
+  lock guards, and unlinks the path while it still holds the lock. Every taker
+  goes through it: the pool's slots, the jobs, the branches' turns and the
+  waiting marks. fun-ci makes a lock file only for an entry it can name as its
+  own. *Rejected:* a lock over each project folder, which would put every
+  slot, job and turn of a project behind one lock.
+- **A project folder names its repository.** A folder's name is the
+  repository's name and a digest of its git directory, which can't be read
+  back, so a folder whose repository was deleted stayed for good, and only a
+  worktree's `.git` file said whose it was. Each folder now holds a file,
+  `repository`: the real path of the repository's git directory (the common
+  one its worktrees share), the string its digest is made from. The three
+  takers of a project's locks (`Workspaces.for`, `Trigger#with_slow_turns`,
+  `Jobs::JobFork#site`) write it before their first lock when it is missing or
+  different. It is trusted only when its digest is the folder's name, so a
+  copied record names nothing. A file and not a table, since it lives and goes
+  with the folder.
+
+  Folders fun-ci 2.5.0 made have no record. They are traced through a
+  worktree in them (`worktrees/slot-<N>/.git` or `jobs/<name>/.git`, a file
+  holding `gitdir: <git directory>/worktrees/<id>`), checked the same way
+  against that path and its real path. A 2.5.0 folder holding only locks stays
+  untraced until its repository's next run writes the record; meanwhile it can
+  only go as a folder with no worktree (`Kinds::BareFolders`).
+- **A path is gone when it doesn't exist, isn't under `/Volumes`, `/media`,
+  `/run/media` or `/mnt`, and nothing kept of it was used for a week.** A disk
+  that isn't mounted leaves its repositories missing, so the mount roots keep
+  them, and the week keeps a checkout moved away and back. For a folder, used
+  means the newest change among its lock files, queue folders and record (the
+  pool and the jobs stamp a lock as they take it). For a checkout's rows, it
+  means its newest run, job run or trunk check. A repository that moved is a
+  new one to fun-ci, with a new digest and a new folder; its old folder goes
+  as a gone repository's, a week after its last use. *Revisit if* people keep
+  repositories on disks mounted elsewhere, which look gone while away.
+- **The leftovers are a catalogue of kinds, walked in one order**:
+  `StageFolders`, `DeadRuns`, `BranchTurns`, `SlotsBeyondPool`, `GoneJobs`,
+  `LegacyFolders`, `GoneRepositories`, `BareFolders`, `GoneCheckouts`,
+  `OldRuns`, `StrayOutputs`, `FreePages`. Each kind finds its leftovers after
+  the kinds before it removed theirs, and a path one kind lists is not listed
+  again by a later kind. Dead runs are recorded before any row goes, since the
+  kinds that delete rows take only final runs; those kinds come before
+  `StrayOutputs`, which takes raw output whose row is gone; and `FreePages`
+  comes last, to give back the space the others freed. A leftover in use is
+  skipped and named, and an error removing one is reported while the others
+  go on. A worktree in use as a cache is never a leftover.
+- **`fun-ci prune` keeps its meaning, and `--leftovers` reaches the whole
+  machine.** Plain `prune` removes this project's worktrees, refused while one
+  is held, and now also fun-ci's other entries in its folder (locks, waiting
+  marks, turn files, the record) and its old `.git/fun-ci/`, and only those.
+  It removes each worktree with `git worktree remove`, not
+  `git worktree prune`, which would also drop the user's own entries for
+  worktrees on a disk that isn't mounted. `prune --leftovers` takes every
+  leftover on the machine, from any directory, and never a worktree in use as
+  a cache. `--dry-run`, with either, lists them with sizes and changes
+  nothing; it opens the database without migrating it and makes no folder or
+  lock file, so it writes nothing at all. Sizes are those `du -h` gives, from
+  `lstat`'s blocks, never following a link. *Rejected:* `--json`, since `prune` is not among the agent commands
+  and its listing is for a person deciding; a second format would be a
+  contract with no reader.
+- **Once a day, a background run starts the cleanup.** fun-ci has no daemon
+  (Daily and weekly jobs), and a repository that is gone never triggers again,
+  so the cleanup covers the machine and starts from the first background run
+  of the day: the process of `fun-ci trigger --background` (the post-commit
+  hook's, and `wait`'s), after its foreground stages and once its trigger has
+  closed (`PipelineForker.run_in_child`). It starts
+  `fun-ci prune --leftovers --daily` at the jobs' priority
+  (`Pipeline::Priorities`), in a process group of its own with its output
+  thrown away, and doesn't wait for it. By then the push has its verdict and
+  the trigger command has returned. The command claims the day in one UPDATE
+  of the single row in `leftover_sweeps`, as a trunk fetch claims its
+  interval, starts no removal after 60 s, leaves the free pages, and keeps its
+  count and any error in that row, which the dry run shows. The migration
+  stamps the row with its own time, so a new or upgraded state is first
+  cleaned a day later, and no test's fresh database starts one. *Rejected:*
+  `Retention.apply`, which is on the trigger's path, works per project and
+  can't reach a gone repository; the console's start, which would clean up
+  only for people who open the console; and the foreground `fun-ci trigger`,
+  which a person or CI waits on.
+- **A checkout keeps its newest 1,000 runs, and loses them all once gone.**
+  `OldRuns` keeps each checkout's newest 1,000 runs and the newest run of each
+  of the 20 branches its board can show, and deletes older final runs only as
+  whole groups of a branch and a commit, so each remaining commit keeps its
+  first run and its place (`Persistence::Arrival`). Then go the trunk checks
+  of commits with no run left in that checkout, and the hidden rows of
+  branches with none. Evidence beyond the newest 50 runs and raw output beyond
+  the newest 10 go when a run begins (`Persistence::Retention`), and through
+  `OldRuns` for checkouts that no longer run. Each reader of runs holds under
+  this: the board's rows and the streak's page stay, `runs -n` and `events`
+  read the newest, trunk checks are keyed by commit and trunk SHA, `status`
+  and `why` of a deleted commit say it has no run, `wait` on one runs it
+  again, and the stale canceller touches only active runs, which never go.
+
+  A checkout gone by the rule above loses every row (`GoneCheckouts`): its
+  runs (stage rows first, since the foreign key has no cascade), trunk checks,
+  trunk fetch claims, job runs, hidden rows and raw output. That waits until
+  none of its runs or job runs is unfinished, and works in transactions of at
+  most 100 rows, so a stage's write never waits long. A missing path alone is
+  not enough: a disk away for a few days, or a checkout moved away and back,
+  would lose its history.
+- **The database file shrinks only when a person asks.** Free pages are
+  reused, and the rules above bound the rows. `prune --leftovers` runs VACUUM
+  when at least a quarter of the pages are free and no run or job is active
+  (`FreePages`); `--daily` never does, since VACUUM needs the database to
+  itself and a stage's write waiting past the 5 s busy timeout would lose its
+  record (`couldn't record this run`).
+- **Nothing a command leaves in its process group outlives it.** At a normal
+  end, `ProcessRunner` kills the rest of the command's group, for a stage, a
+  job and the trunk fetch alike, and `Evidence::CommandRunner` does the same
+  for an extractor's. A group's id can't be reused while the group has
+  members, so the kill reaches no stranger. Jobs too: a member left behind
+  inherits the job's lock and keeps the job running, so it is never due
+  again. Once a leader's output closes it is waited for only for the budget
+  left, and one still running then is an overrun. A process that started a
+  session of its own is left alone, since that is the deliberate way to keep
+  a daemon.
+- **fun-ci leaves the temp folder to the projects' tools and the system.**
+  The temp files stages make belong to the projects' tools, which make the
+  same files when someone runs the suites by hand. Pointing stages at a temp
+  folder of fun-ci's, per stage, per run or per slot, costs tools something
+  they rely on: a cache kept there starts cold every stage or every run; a
+  daemon that outlives a stage loses its socket or files; and a path under the
+  state folder is longer, against the 104-byte cap on socket paths that this
+  repository's own suite already works around. The system already empties
+  the folder: macOS removes files older than three days from it every day
+  (`dirhelper`). fun-ci's own temp files, a merge check's objects and
+  `fun-ci extract`'s scratch, go when their command ends.
+  *Revisit if* a measurement shows stages fill the folder faster than the
+  system empties it.
+- **Two things stay.** The fetched trunk tips under `refs/fun-ci/trunk/`: there
+  is one per trunk ever configured, and checkouts and branches may name
+  different trunks, so fun-ci can't tell one is unused; they end with the
+  repository. And a `fun-ci.db` in the state folder: no version of fun-ci's
+  code names that file, so it isn't fun-ci's to remove.
 
 ## Quality standards (from intent-record)
 
