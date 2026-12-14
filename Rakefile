@@ -44,11 +44,12 @@ require_relative "test/support/mutation_scope"
 MUTATED = MutationScope.sources
 
 # Mutineer runs a mutant's covering tests serially and kills a run that passes
-# ten seconds.
-MUTATION_TESTS = FileList[TEST_LANES.fetch("test")].exclude("test/test_helper.rb")
+# ten seconds. It is handed only the tests that can run lib code; `rake test`
+# runs them all.
+def mutation_tests = MutationScope.tests(FileList[TEST_LANES.fetch("test")].exclude("test/test_helper.rb").to_a)
 
 def mutineer(*extra)
-  tests = MUTATION_TESTS.flat_map { |file| ["--test", file] }
+  tests = mutation_tests.flat_map { |file| ["--test", file] }
   command = ["bundle", "exec", "mutineer", "run", *MUTATED, *tests, "--strategy", "redefine", *extra]
   sh({ "MUTATION_TESTING" => "1", "RUBYOPT" => "-Ilib -Itest" }, *command, verbose: false)
 end
