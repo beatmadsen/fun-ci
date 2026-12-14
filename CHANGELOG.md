@@ -22,6 +22,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   directory, printing each line as it goes. It skips and names one in use,
   reports an error removing one and goes on, and never removes a worktree in
   use as a cache or anything fun-ci didn't make.
+- `fun-ci prune --leftovers` removes the rows of a checkout that is gone, with
+  its raw output, once nothing of it has run for a week and none of its runs is
+  unfinished (a checkout under `/Volumes`, `/media`, `/run/media` or `/mnt` may
+  only be on a disk that is away, so it stays), and raw output files whose
+  stage or job run is gone.
 
 ### Changed
 - A stage's processes still in its group when the stage ends are ended with

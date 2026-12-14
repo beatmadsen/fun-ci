@@ -1331,7 +1331,8 @@ database
 **Then** it prints a line per leftover, `<size>  <place>  <reason>`, the place
 relative to the state folder (absolute for a `.git/fun-ci/` and a checkout),
 and database rows as counts (`4,812 runs`), then the total
-(`Total: 1.1G and rows of 104 checkouts`), the worktrees kept as caches
+(`Total: 1.1G`, the bytes alone: a checkout's counts stay on its own line),
+the worktrees kept as caches
 (`Kept: 5 worktrees in use as caches`) and the last daily cleanup of 14.19
 (`Last daily cleanup: 2026-12-14 09:12, 3 removed`, or its error)
 **And** it writes nothing: no database made or migrated, no folder, no lock

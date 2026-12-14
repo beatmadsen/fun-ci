@@ -34,12 +34,18 @@ module FunCi
 
       def delete(job_ids) = job_ids.each { |job_id| FileUtils.rm_f(path(job_id)) }
 
-      # Deletes what it kept of every stage but those named.
-      def keep_only(job_ids)
+      # The files it kept of the stages named.
+      def paths(job_ids) = job_ids.map { |job_id| path(job_id) }.select { |file| File.exist?(file) }
+
+      # The files it kept of every stage but those named.
+      def strays(job_ids)
         kept = job_ids.to_set(&:to_s)
-        Dir.glob("*.gz", base: @dir).reject { |name| kept.include?(File.basename(name, ".gz")) }
-           .each { |name| FileUtils.rm_f(File.join(@dir, name)) }
+        names = Dir.glob("*.gz", base: @dir).reject { |name| kept.include?(File.basename(name, ".gz")) }
+        names.map { |name| File.join(@dir, name) }
       end
+
+      # Deletes what it kept of every stage but those named.
+      def keep_only(job_ids) = strays(job_ids).each { |file| FileUtils.rm_f(file) }
 
       private
 
