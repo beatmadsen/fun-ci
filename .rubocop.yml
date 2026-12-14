@@ -13,6 +13,8 @@ AllCops:
     - "vendor/**/*"
     - "tmp/**/*"
     - "pkg/**/*"
+    # What cargo builds and packages: copies of the renderer's Ruby tools as they were then.
+    - "renderer/target/**/*"
 
 Style/Documentation:
   Enabled: false
