@@ -49,4 +49,66 @@ class TestConsoleLog < Minitest::Test
 
     assert_equal 2, lines.size
   end
+
+  def log_path = File.join(@project, ".fun-ci", "console.log")
+
+  def numbered_lines(count) = Array.new(count) { |n| "#{n.to_s.rjust(7, "0")} #{"x" * 92}" }
+
+  def put_log(lines)
+    FileUtils.mkdir_p(File.dirname(log_path))
+    File.write(log_path, lines.map { |line| "#{line}\n" }.join)
+  end
+
+  # 11,001 lines of 101 bytes: the newest half starts inside line 5,500, so
+  # the log keeps from line 5,501.
+  def test_should_start_the_kept_half_at_the_first_whole_line_of_the_newest_half
+    put_log(numbered_lines(11_001))
+    @log.trim
+
+    assert_equal "0005501", lines.first[0, 7]
+  end
+
+  def test_should_keep_the_newest_line_when_trimming
+    put_log(numbered_lines(11_001))
+    @log.trim
+
+    assert_equal "0011000", lines.last[0, 7]
+  end
+
+  # 11,000 lines of 101 bytes: the newest half starts exactly at line 5,500.
+  def test_should_keep_the_line_the_newest_half_starts_at
+    put_log(numbered_lines(11_000))
+    @log.trim
+
+    assert_equal "0005500", lines.first[0, 7]
+  end
+
+  def test_should_leave_a_log_of_exactly_a_megabyte_alone
+    FileUtils.mkdir_p(File.dirname(log_path))
+    File.write(log_path, "#{"x" * ((1024 * 1024) - 1)}\n")
+    @log.trim
+
+    assert_equal 1024 * 1024, File.size(log_path)
+  end
+
+  def test_should_leave_a_smaller_log_alone
+    put_log(numbered_lines(10_000))
+    before = File.size(log_path)
+    @log.trim
+
+    assert_equal before, File.size(log_path)
+  end
+
+  def test_should_leave_no_temporary_file_beside_the_trimmed_log
+    put_log(numbered_lines(11_000))
+    @log.trim
+
+    assert_equal ["console.log"], Dir.children(File.dirname(log_path))
+  end
+
+  def test_should_do_nothing_when_there_is_no_log
+    @log.trim
+
+    refute File.exist?(log_path)
+  end
 end

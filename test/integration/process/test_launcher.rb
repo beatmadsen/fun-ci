@@ -57,6 +57,14 @@ class TestLauncher < Minitest::Test
   # Every poll of the runs then fails, as it would on a database that went bad.
   def break_the_database = %w[stage_jobs pipeline_runs].each { |table| @db.execute("DROP TABLE #{table}") }
 
+  def test_should_trim_a_console_log_past_a_megabyte_before_the_renderer_starts
+    FileUtils.mkdir_p(File.join(@dir, ".fun-ci"))
+    File.write(File.join(@dir, ".fun-ci", "console.log"), "#{"x" * 99}\n" * 20_000)
+    launch(FakeRenderers::QUITS)
+
+    assert_operator File.size(File.join(@dir, ".fun-ci", "console.log")), :<, 1024 * 1024
+  end
+
   def test_should_log_that_the_console_started_with_the_renderer_s_pid
     launch(FakeRenderers::QUITS)
 

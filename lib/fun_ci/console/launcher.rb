@@ -22,6 +22,7 @@ module FunCi
       def self.run(renderer:, db:, project_dir:, stderr:)
         log = ConsoleLog.new(project_dir: project_dir, clock: -> { Time.now })
         FileUtils.mkdir_p(File.dirname(log.path))
+        log.trim
         process = RendererProcess.start([renderer], err: [log.path, "a"])
         log.write("console started; the renderer is pid #{process.pid}")
         outcome = converse(process, BoardData.new(db), log)
