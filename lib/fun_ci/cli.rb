@@ -103,14 +103,9 @@ module FunCi
       Evidence::ExtractCommand.new(Dir.pwd, @io).run(args)
     end
 
-    def run_prune(_args)
-      require_relative "pipeline/worktree_prune" # mutineer:disable-line statement_removal
-      removed = Pipeline::WorktreePrune.new(Pipeline::Worktrees.new(Dir.pwd)).run
-      @io.stdout.puts "Removed #{removed} fun-ci worktree#{"s" unless removed == 1}."
-      0
-    rescue Pipeline::WorktreePrune::Busy, Pipeline::Worktrees::GitError => e
-      @io.stderr.puts "fun-ci prune: #{e.message}"
-      1
+    def run_prune(args)
+      require_relative "leftovers/prune_command" # mutineer:disable-line statement_removal
+      Leftovers::PruneCommand.new(io: @io, state_dir: @db_dir, project_dir: Dir.pwd).run(args)
     end
 
     def setup_db

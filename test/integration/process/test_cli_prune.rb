@@ -36,12 +36,20 @@ class TestCliPrune < Minitest::Test
     slot.release
   end
 
+  def test_should_say_why_it_refuses_while_a_pipeline_is_running
+    slot = @pool.acquire(@sha)
+
+    assert_match(/^fun-ci prune: fun-ci is running something in /, prune.stderr.string)
+  ensure
+    slot.release
+  end
+
   private
 
-  Result = Struct.new(:code, :stdout)
+  Result = Struct.new(:code, :stdout, :stderr)
 
   def prune
     io = FunCi::Pipeline::Io.new(stdout: StringIO.new, stderr: StringIO.new)
-    Result.new(Dir.chdir(@project.dir) { FunCi::Cli.run(["prune"], io: io) }, io.stdout)
+    Result.new(Dir.chdir(@project.dir) { FunCi::Cli.run(["prune"], io: io) }, io.stdout, io.stderr)
   end
 end

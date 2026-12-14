@@ -43,6 +43,8 @@ module FunCi
         --background   (trigger) Run the pipeline in the background and return at once
         --everything   (init) Run init + install-hooks + check in one step
         --stack NAME   (init) Write the scripts for this stack, such as go, instead of the one detected
+        --leftovers    (prune) Every leftover of fun-ci's on this machine, instead of this project's worktrees
+        --dry-run      (prune) List them with their sizes, and change nothing
         --need LEVEL   (status, wait, why) What must pass: build, fast (default) or all
         --within TIME  (wait) Give up undecided after 30, 30s or 5m
         --follow-branch  (wait) Move on to the newer commit that superseded the run

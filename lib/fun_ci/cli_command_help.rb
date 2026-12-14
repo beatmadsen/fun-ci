@@ -14,7 +14,7 @@ module FunCi
       "init" => "fun-ci init [--everything] [--stack NAME]",
       "install-hooks" => "fun-ci install-hooks [post-commit | pre-push]",
       "check" => "fun-ci check",
-      "prune" => "fun-ci prune",
+      "prune" => "fun-ci prune [--leftovers] [--dry-run]",
       "status" => "fun-ci status [REV] [--need LEVEL] [--trunk] [--json]",
       "wait" => "fun-ci wait [REV] [--need LEVEL] [--within TIME] [--follow-branch] [--trunk] [--json]",
       "runs" => "fun-ci runs [-n N] [--branch NAME] [--json]",

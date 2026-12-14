@@ -23,6 +23,13 @@ class TestConfinementGuard < Minitest::Test
     RUBY
   end
 
+  def test_should_fail_a_test_that_opens_a_database_by_its_uri_outside_the_temp_root
+    assert_match(/outside the test temp root: #{Regexp.escape(outside_path)}$/, probe_output(<<~RUBY))
+      flags = SQLite3::Constants::Open::READWRITE | SQLite3::Constants::Open::CREATE | SQLite3::Constants::Open::URI
+      SQLite3::Database.new("file:#{outside_path}?cache=private", flags: flags).close
+    RUBY
+  end
+
   def test_should_fail_a_test_that_runs_git_outside_the_temp_root
     assert_match(/git .*outside the test temp root: #{Regexp.escape(ROOT)}/, probe_output(<<~RUBY))
       Open3.capture2e("git", "status", chdir: #{ROOT.inspect})

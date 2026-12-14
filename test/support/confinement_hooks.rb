@@ -42,7 +42,8 @@ module ConfinementHooks
 
   module SqliteOpens
     def initialize(file, ...)
-      ConfinementGuard.check(file, "SQLite database #{file}") unless ConfinementHooks.in_memory?(file)
+      path = ConfinementHooks.database_path(file)
+      ConfinementGuard.check(path, "SQLite database #{path}") unless ConfinementHooks.in_memory?(file)
       super
     end
   end
@@ -81,6 +82,14 @@ module ConfinementHooks
     def installed? = @installed == true
     def check_paths(paths, action) = paths.each { |path| ConfinementGuard.check(path, "#{action} #{path}") }
     def in_memory?(file) = file.to_s.empty? || file.to_s.start_with?(":memory:")
+
+    # The file a database name opens: a `file:` URI's path, without its query.
+    def database_path(file)
+      name = file.to_s
+      return name unless name.start_with?("file:")
+
+      name[/\Afile:([^?#]*)/, 1].gsub(/%\h\h/) { |escape| escape[1, 2].hex.chr }
+    end
 
     def writing?(mode, opts)
       mode = opts.fetch(:mode, mode)
