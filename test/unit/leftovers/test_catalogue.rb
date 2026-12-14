@@ -4,9 +4,9 @@ require_relative "../../test_helper"
 require "fun_ci/leftovers/catalogue"
 require "sqlite3"
 
-# The catalogue walks the kinds of leftover in its order, and a path one kind
-# lists is not listed again by a later one (architecture.md, State and its
-# lifetimes).
+# The catalogue walks the kinds of leftover in its order, and a leftover at or
+# under a path one kind lists is not listed again by a later one
+# (architecture.md, State and its lifetimes).
 class TestLeftoverCatalogue < Minitest::Test
   MACHINE = FunCi::Leftovers::Machine.new(state_dir: "/state", db: nil, now: Time.at(0))
 
@@ -27,8 +27,9 @@ class TestLeftoverCatalogue < Minitest::Test
     assert_equal %w[first second], leftovers(kinds).map(&:reason)
   end
 
-  def test_should_list_a_path_once_as_the_first_kind_found_it
-    kinds = [FixedKind.new("/state/a", "first"), FixedKind.new("/state/a", "second")]
+  def test_should_not_list_a_leftover_inside_one_an_earlier_kind_listed
+    kinds = [FixedKind.new("/state/a", "first"), FixedKind.new("/state/a/b", "second"),
+             FixedKind.new("/state/a", "third")]
 
     assert_equal %w[first], leftovers(kinds).map(&:reason)
   end
@@ -41,6 +42,12 @@ class TestLeftoverCatalogue < Minitest::Test
     finding = find([failing, FixedKind.new("/state/b", "second")])
 
     assert_equal [[failing], %w[second]], [finding.failures.map(&:kind), finding.leftovers.map(&:reason)]
+  end
+
+  def test_should_list_a_leftover_whose_name_only_begins_as_an_earlier_one_s
+    kinds = [FixedKind.new("/state/a", "first"), FixedKind.new("/state/ab", "second")]
+
+    assert_equal %w[first second], leftovers(kinds).map(&:reason)
   end
 
   private

@@ -723,11 +723,14 @@ files.
   as a gone repository's, a week after its last use. *Revisit if* people keep
   repositories on disks mounted elsewhere, which look gone while away.
 - **The leftovers are a catalogue of kinds, walked in one order**:
-  `StageFolders`, `DeadRuns`, `BranchTurns`, `SlotsBeyondPool`, `GoneJobs`,
-  `LegacyFolders`, `GoneRepositories`, `BareFolders`, `GoneCheckouts`,
-  `OldRuns`, `StrayOutputs`, `FreePages`. Each kind finds its leftovers after
-  the kinds before it removed theirs, and a path one kind lists is not listed
-  again by a later kind. Dead runs are recorded before any row goes, since the
+  `StageFolders`, `DeadRuns`, `GoneRepositories`, `BareFolders`,
+  `BranchTurns`, `SlotsBeyondPool`, `GoneJobs`, `LegacyFolders`,
+  `GoneCheckouts`, `OldRuns`, `StrayOutputs`, `FreePages`. Each kind finds its
+  leftovers after the kinds before it removed theirs, and a path at or under
+  one an earlier kind listed is not listed again, so the total never counts a
+  byte twice. The kinds that take a whole project folder come before those
+  that take entries inside one, so a folder that goes whole is listed once,
+  as a folder. Dead runs are recorded before any row goes, since the
   kinds that delete rows take only final runs; those kinds come before
   `StrayOutputs`, which takes raw output whose row is gone; and `FreePages`
   comes last, to give back the space the others freed. A leftover in use is

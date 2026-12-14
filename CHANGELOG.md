@@ -27,11 +27,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   unfinished (a checkout under `/Volumes`, `/media`, `/run/media` or `/mnt` may
   only be on a disk that is away, so it stays), and raw output files whose
   stage or job run is gone.
+- `fun-ci prune --leftovers` takes the folder of a repository that is gone,
+  and a project folder that holds no worktree, once nothing in it has been
+  used for a week. It removes only fun-ci's entries there: anything of the
+  project's stays, and so do the folders holding it. A repository under
+  `/Volumes`, `/media`, `/run/media` or `/mnt` is not gone while its disk is
+  away.
 
 ### Changed
 - A stage's processes still in its group when the stage ends are ended with
-  it. A process that starts a session of its own (`setsid`) stays, so a daemon
-  a stage starts keeps running.
+  it. A process that has started a session of its own (`setsid`) by then
+  stays, so a daemon a stage starts keeps running.
 - An extractor's child still printing after its command exits is ended at
   once. What it prints within the short drain after the command is lost,
   unless it is in a session of its own.
