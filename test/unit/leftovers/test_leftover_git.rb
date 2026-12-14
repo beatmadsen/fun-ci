@@ -29,6 +29,14 @@ class TestLeftoverGitCommands < Minitest::Test
 
   PORCELAIN
 
+  HEADS = "#{"a" * 40}\n#{"b" * 40}\n#{"a" * 40}\n".freeze
+  REPLIES = {
+    "worktree list --porcelain" => LISTING,
+    "for-each-ref --format=%(objectname) refs/heads" => HEADS,
+    "ls-tree --name-only #{"a" * 40}" => ".fun-ci/daily/browser.sh\n.fun-ci/daily/sub\n.fun-ci/weekly/wk.sh\n",
+    "ls-tree --name-only #{"b" * 40}" => ".fun-ci/daily/browser.sh\n.fun-ci/daily/gone-job.sh\n"
+  }.freeze
+
   def setup
     @calls = []
   end
@@ -56,6 +64,19 @@ class TestLeftoverGitCommands < Minitest::Test
     assert_raises(FunCi::Leftovers::Git::Error) { git.remove_worktree(REPOSITORY, "#{STATE}/projects/../../code/app") }
   end
 
+  def test_should_read_the_job_folders_of_each_branch_head_once
+    git.branch_jobs(REPOSITORY)
+
+    commands = @calls.map { |argv| argv.drop(4) }
+    assert_equal [%w[for-each-ref --format=%(objectname) refs/heads],
+                  ["ls-tree", "--name-only", "a" * 40, ".fun-ci/daily/", ".fun-ci/weekly/"],
+                  ["ls-tree", "--name-only", "b" * 40, ".fun-ci/daily/", ".fun-ci/weekly/"]], commands
+  end
+
+  def test_should_name_each_job_whose_script_a_branch_head_has
+    assert_equal %w[browser gone-job wk], git.branch_jobs(REPOSITORY)
+  end
+
   def test_should_raise_git_s_complaint_when_git_fails
     git = FunCi::Leftovers::Git.new(STATE, runner: ->(_argv) { ["fatal: not a git repository", false] })
 
@@ -69,6 +90,6 @@ class TestLeftoverGitCommands < Minitest::Test
 
   def answer(argv)
     @calls << argv
-    [argv.include?("list") ? LISTING : "", true]
+    [REPLIES.fetch(argv[4, 3].join(" "), ""), true]
   end
 end

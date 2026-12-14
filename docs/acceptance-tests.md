@@ -1411,6 +1411,8 @@ repository and in no local branch's head, untaken for two weeks
 leftovers
 **And** a job whose script a branch's head still has is not, though no
 checkout has it
+**And** its job runs are the repository's, whichever checkout recorded them
+(14.22), and one of them within two weeks keeps it, whatever its lock says
 **And** an entry in `jobs/` that isn't a job's worktree (a link, or a folder
 whose `.git` doesn't name the repository) never is.
 

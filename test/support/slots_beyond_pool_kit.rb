@@ -30,7 +30,7 @@ module SlotsBeyondPoolKit
   # worktree_slots to it (nil: no config).
   def checkouts_with(*sizes)
     checkouts = sizes.each_with_index.map { |size, index| checkout("checkout-#{index}", size) }
-    FakeLeftoverGit.new(@repository => checkouts)
+    FakeLeftoverGit.new(checkouts: { @repository => checkouts })
   end
 
   def checkout(name, size)

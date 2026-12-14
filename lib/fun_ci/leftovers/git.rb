@@ -2,6 +2,7 @@
 
 require "fileutils"
 require "open3"
+require_relative "../jobs/folders"
 require_relative "../pipeline/git_environment"
 
 module FunCi
@@ -13,6 +14,8 @@ module FunCi
     class Git
       class Error < StandardError; end
 
+      # Where a commit keeps its daily and weekly jobs' scripts (Jobs::Folders).
+      JOB_FOLDERS = Jobs::Folders::CADENCES.map { |cadence| ".fun-ci/#{cadence}/" }.freeze
       ENVIRONMENT = Pipeline::GitEnvironment::CLEAN.merge("GIT_TERMINAL_PROMPT" => "0").freeze
 
       # Runs an argv, with no terminal to prompt on, and answers its output
@@ -30,6 +33,12 @@ module FunCi
 
       # The repository's worktrees other than fun-ci's: its checkouts.
       def checkouts(repository) = worktrees(repository).reject { |path| fun_ci_s?(repository, path) }
+
+      # The names of the jobs whose scripts any local branch's head has.
+      def branch_jobs(repository)
+        heads = git(repository, "for-each-ref", "--format=%(objectname)", "refs/heads").lines.map(&:chomp)
+        heads.uniq.flat_map { |sha| head_jobs(repository, sha) }.uniq.sort
+      end
 
       # Removes one of fun-ci's worktrees with git's entry for it, or, when git
       # has no entry for the path, the folder. Raises Error on any other path,
@@ -53,6 +62,11 @@ module FunCi
       end
 
       private
+
+      def head_jobs(repository, sha)
+        paths = git(repository, "ls-tree", "--name-only", sha, *JOB_FOLDERS).lines.map(&:chomp)
+        paths.select { |path| path.end_with?(".sh") }.map { |path| File.basename(path, ".sh") }
+      end
 
       def worktrees(repository)
         listing = git(repository, "worktree", "list", "--porcelain")

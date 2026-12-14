@@ -33,8 +33,9 @@ module FunCi
         worktrees.lazy.filter_map { |worktree| worktree_repository(worktree, folder) }.first
       end
 
-      # The common directory as the link names it (relative to the worktree,
-      # where git wrote it so), then its real path.
+      # The git common directory the .git file `link` names, as it names it
+      # (relative to the worktree, where git wrote it so), then its real path;
+      # none when `link` is no file naming a gitdir.
       def self.named_commons(link)
         target = gitdir(link)
         return [] unless target
@@ -55,7 +56,7 @@ module FunCi
       rescue SystemCallError
         nil
       end
-      private_class_method :through_worktrees, :named_commons, :gitdir, :real_path
+      private_class_method :through_worktrees, :gitdir, :real_path
     end
   end
 end

@@ -17,12 +17,12 @@ module FunCi
         Leftover.new(kind: kind, path: inventory.folder, reason: reason, bytes: bytes)
       end
 
+      # The reason's ending that says how many of the project's entries stay.
       def self.staying(count)
         return "" if count.zero?
 
         count == 1 ? "; 1 entry of the project's stays" : "; #{count} entries of the project's stay"
       end
-      private_class_method :staying
     end
   end
 end

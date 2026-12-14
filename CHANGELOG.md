@@ -39,6 +39,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   evidence and raw output kept past the newest 50 and 10 runs of a checkout
   that no longer runs. It gives back the database file's free pages once a
   quarter of the file is free and no run or job is active.
+- `fun-ci prune --leftovers` removes a daily or weekly job you deleted: its
+  worktree, its lock and its runs, once no checkout of the repository and no
+  local branch has its script and it hasn't run for two weeks. A job that
+  only another branch still has stays.
+- `fun-ci prune --leftovers` removes fun-ci's own entries from the `fun-ci/`
+  folder that fun-ci before 2.4 kept in a repository's git directory, and the
+  folder once it is empty. The dry run lists it by its full path.
 
 ### Changed
 - A stage's processes still in its group when the stage ends are ended with

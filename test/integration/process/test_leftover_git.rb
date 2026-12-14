@@ -5,14 +5,16 @@ require_relative "../../support/imported_repo"
 require "fun_ci/leftovers/git"
 
 # Leftovers::Git against real git (acceptance-tests.md, AT-14.11): what git
-# lists as a repository's worktrees, and what `git worktree remove` takes.
+# lists as a repository's worktrees, what `git worktree remove` takes, and
+# the job scripts its branches' heads have.
 # The commands and their parsing are pinned in test_leftover_git.rb.
 class TestLeftoverGit < Minitest::Test
   MADE_AT = 1_700_000_000
+  OLD_BRANCH_S_JOB = { ".fun-ci/daily/browser.sh" => "true\n" }.freeze
 
   def setup
     @repo = ImportedRepo.create.commit("refs/heads/main", { "a.txt" => "a\n" }, at: MADE_AT)
-    @repo.import(moved_at: MADE_AT)
+    @repo.commit("refs/heads/old", OLD_BRANCH_S_JOB, at: MADE_AT, from: "refs/heads/main").import(moved_at: MADE_AT)
     @state = Dir.mktmpdir("state")
     @review = File.join(@state, "review")
     @slot = File.join(@state, "projects", "app-0123456789ab", "worktrees", "slot-1")
@@ -34,6 +36,10 @@ class TestLeftoverGit < Minitest::Test
 
     listed = @repo.git("worktree", "list", "--porcelain").scan(/^worktree (.+)$/).flatten
     assert_equal [false, [File.realpath(@repo.dir), File.realpath(@review)]], [File.exist?(@slot), listed]
+  end
+
+  def test_should_name_a_job_whose_script_only_a_branch_s_head_has
+    assert_equal ["browser"], git.branch_jobs(repository)
   end
 
   private

@@ -9,6 +9,8 @@ require_relative "kinds/gone_repositories"
 require_relative "kinds/bare_folders"
 require_relative "kinds/branch_turns"
 require_relative "kinds/slots_beyond_pool"
+require_relative "kinds/gone_jobs"
+require_relative "kinds/legacy_folders"
 require_relative "kinds/gone_checkouts"
 require_relative "kinds/old_runs"
 require_relative "kinds/stray_outputs"
@@ -28,6 +30,8 @@ module FunCi
         Kinds::BareFolders,
         Kinds::BranchTurns,
         Kinds::SlotsBeyondPool,
+        Kinds::GoneJobs,
+        Kinds::LegacyFolders,
         Kinds::GoneCheckouts,
         Kinds::OldRuns,
         Kinds::StrayOutputs,
