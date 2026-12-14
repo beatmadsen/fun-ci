@@ -41,6 +41,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is dropped with the run's output. It was kept, and grew the database.
 - The console's log, `.fun-ci/console.log`, no longer grows without end: past
   1 MB, the console keeps its newest half when it starts.
+- A run whose process died is recorded. Its stages that were still `running`
+  are recorded failed, with evidence saying their process died, and the run is
+  settled. A run cut short, with no stage left unfinished (it died before any
+  stage began, or between stages), is recorded cancelled. The console's poll
+  and the agent commands do it, as they do for a slow suite. Before, such a
+  stage stayed `running` for weeks.
 
 ## [2.5.0] - 2026-11-11
 

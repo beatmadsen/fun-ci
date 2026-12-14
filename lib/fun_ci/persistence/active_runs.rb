@@ -57,10 +57,10 @@ module FunCi
                    "AND pipeline_runs.pid IS NOT NULL")
       end
 
-      # Records the slow stage failed, numbered after every other stage of its
-      # run that finished, and that its process died, unless its result was
+      # Records the stage failed, numbered after every other stage of its run
+      # that finished, and that its process died, unless its result was
       # recorded meanwhile.
-      def self.slow_suite_died(db, job_id)
+      def self.stage_died(db, job_id)
         db.execute("UPDATE stage_jobs SET status = 'failed', completed_at = ?, " \
                    "finished_order = #{StageJob::NEXT_IN_RUN}, evidence = ? WHERE id = ? AND #{ACTIVE}",
                    [Time.now.utc.iso8601(3), Died.evidence("stage"), job_id])

@@ -26,7 +26,7 @@ class TestStageEndTimes < Minitest::Test
 
   def test_should_record_the_end_of_a_slow_suite_that_died_to_the_millisecond
     job_id = running_stage
-    FunCi::Persistence::ActiveRuns.slow_suite_died(@db, job_id)
+    FunCi::Persistence::ActiveRuns.stage_died(@db, job_id)
 
     assert_match MILLISECONDS, JOB.find(@db, job_id)[:completed_at]
   end

@@ -3,6 +3,8 @@
 require_relative "../persistence/active_runs"
 require_relative "../persistence/active_jobs"
 require_relative "../persistence/run_status"
+require_relative "dead_triggers"
+require_relative "../persistence/unfinished_runs"
 require_relative "../persistence/write_trouble"
 require_relative "slot_lock"
 require_relative "process_tree"
@@ -33,12 +35,13 @@ module FunCi
 
       # Records failed each slow stage whose forked process is gone without
       # having recorded its result (acceptance-tests.md, AT-8.3), and settles
-      # its run.
+      # its run; and each unfinished stage of a run whose trigger is gone
+      # (AT-14.7).
       def record_dead(db)
-        Persistence::ActiveRuns.slow_suites(db).reject { |_, _, pid| exists?(pid) }.each do |job_id, run_id, _|
-          Persistence::ActiveRuns.slow_suite_died(db, job_id)
-          Persistence::RunStatus.settle(db, run_id)
-        end
+        record_dead_slow_suites(db)
+        unfinished = Persistence::UnfinishedRuns.with_trigger(db)
+        triggers = DeadTriggers.new(alive: method(:exists?), process_table: @process_table)
+        triggers.among(unfinished, Time.now).each { |run| Persistence::UnfinishedRuns.died(db, run) }
       rescue SQLite3::BusyException, *Persistence::WriteTrouble::UNWRITABLE
         # The next poll looks again.
       end
@@ -70,6 +73,13 @@ module FunCi
       end
 
       private
+
+      def record_dead_slow_suites(db)
+        Persistence::ActiveRuns.slow_suites(db).reject { |_, _, pid| exists?(pid) }.each do |job_id, run_id, _|
+          Persistence::ActiveRuns.stage_died(db, job_id)
+          Persistence::RunStatus.settle(db, run_id)
+        end
+      end
 
       def escaped(run)
         return [] if run.stage_groups.empty?

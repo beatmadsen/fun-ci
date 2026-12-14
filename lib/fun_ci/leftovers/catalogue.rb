@@ -5,6 +5,7 @@ require_relative "leftover"
 require_relative "machine"
 require_relative "kinds/stage_folders"
 require_relative "kinds/branch_turns"
+require_relative "kinds/dead_runs"
 require_relative "kinds/slots_beyond_pool"
 
 module FunCi
@@ -13,7 +14,7 @@ module FunCi
     # (architecture.md, State and its lifetimes): each a class named in the
     # inventory there, made with a Machine, whose #leftovers lists its own.
     module Catalogue
-      KINDS = [Kinds::StageFolders, Kinds::BranchTurns, Kinds::SlotsBeyondPool].freeze
+      KINDS = [Kinds::StageFolders, Kinds::DeadRuns, Kinds::BranchTurns, Kinds::SlotsBeyondPool].freeze
 
       # The leftovers every kind lists, and the failure of each kind whose
       # listing raised. A path one kind lists is not listed again by a later one.

@@ -15,7 +15,7 @@ class TestAgentWhySlowSuiteDied < Minitest::Test
     run_id = @agent.record_run(SHA, stages: { "lint" => "completed", "build" => "completed", "fast" => "completed",
                                               "slow" => "running" })
     slow = FunCi::Persistence::StageJob.for_run(@agent.db, run_id).find { |job| job[:stage] == "slow" }
-    FunCi::Persistence::ActiveRuns.slow_suite_died(@agent.db, slow[:id])
+    FunCi::Persistence::ActiveRuns.stage_died(@agent.db, slow[:id])
   end
 
   def teardown = @agent.close
