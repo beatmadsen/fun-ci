@@ -2,6 +2,8 @@
 
 require_relative "../jobs/folders"
 require_relative "../pipeline/stage_dir_owner"
+require_relative "../pipeline/turn_queue"
+require_relative "trace"
 
 module FunCi
   module Leftovers
@@ -13,9 +15,6 @@ module FunCi
       FOLDER = /\A.+-\h{12}\z/
       SLOT = /\Aslot-\d+\z/
       TURN = /\A\h{16}(?:\.lock)?\z/
-      # A waiting slow suite's ticket (Pipeline::TurnTicket), and one being
-      # made: locked under a name of its own, then renamed.
-      TICKET = /\A\d{20}-\d{20}\.lock(?:\.\d+\.new)?\z/
 
       def initialize(state_dir)
         @state_dir = state_dir
@@ -33,7 +32,7 @@ module FunCi
         names.map { |name| File.join(slow_root, name.delete_suffix(".lock")) }.uniq
       end
 
-      def tickets(queue) = children(queue).grep(TICKET).map { |name| File.join(queue, name) }
+      def tickets(queue) = children(queue).grep(Pipeline::TurnQueue::TICKET).map { |name| File.join(queue, name) }
 
       def stage_folders
         root = File.join(@state_dir, "stages")
@@ -45,18 +44,16 @@ module FunCi
 
       private
 
-      def slots(folder) = within(File.join(folder, "worktrees"), SLOT)
-      def jobs(folder) = within(File.join(folder, "jobs"), Jobs::Folders::NAME).select { |path| linked?(path) }
+      def slots(folder) = within(File.join(folder, "worktrees"), SLOT).select { |path| ours?(path, folder) }
+      def jobs(folder) = within(File.join(folder, "jobs"), Jobs::Folders::NAME).select { |path| ours?(path, folder) }
 
       def within(dir, name)
         children(dir).grep(name).map { |child| File.join(dir, child) }.select { |path| directory?(path) }
       end
 
-      # A job's worktree holds the .git file git writes for a linked worktree.
-      def linked?(path)
-        git = File.join(path, ".git")
-        file?(git) && File.read(git, 8) == "gitdir: "
-      end
+      # A worktree whose .git names the repository the folder is named for;
+      # any other is the project's (acceptance-tests.md, AT-14.12).
+      def ours?(path, folder) = !Trace.worktree_repository(path, folder).nil?
 
       def turn_file?(path) = path.end_with?(".lock") ? file?(path) : directory?(path)
       def file?(path) = lstat(path)&.file?

@@ -1,31 +1,34 @@
 # frozen_string_literal: true
 
 require_relative "size"
+require_relative "wording"
 
 module FunCi
   module Leftovers
     # The lines `fun-ci prune --leftovers --dry-run` prints (acceptance-tests.md,
-    # AT-14.4): each leftover as its size, its place (under the state folder
-    # when it is there) and its reason; then the total, and the worktrees kept
-    # as caches, which are those no leftover takes.
+    # AT-14.4): each leftover as Wording says it, then the total; each kind it
+    # couldn't list, and why; and the worktrees kept as caches, which are those
+    # no leftover takes.
     class Listing
-      # worktrees: the paths of every worktree fun-ci keeps (OwnEntries).
-      def initialize(state_dir, leftovers, worktrees)
-        @state_dir = state_dir
-        @leftovers = leftovers
+      # finding: the catalogue's (Catalogue.finding); worktrees: the paths of
+      # every worktree fun-ci keeps (OwnEntries).
+      def initialize(state_dir, finding, worktrees)
+        @wording = Wording.new(state_dir)
+        @leftovers = finding.leftovers
+        @failures = finding.failures
         @worktrees = worktrees
       end
 
-      def lines
-        return ["No leftovers.", kept] if @leftovers.empty?
-
-        [*@leftovers.map { |leftover| line(leftover) }, total, kept]
-      end
+      def lines = [*listed, *@failures.map { |failure| failure.line(@wording) }, kept]
 
       private
 
-      def line(leftover) = "#{format("%4s", Size.words(leftover.bytes))}  #{place(leftover.path)}  #{leftover.reason}"
-      def place(path) = path.delete_prefix("#{@state_dir}/")
+      def listed
+        return ["No leftovers."] if @leftovers.empty?
+
+        [*@leftovers.map { |leftover| @wording.leftover(leftover) }, total]
+      end
+
       def total = "Total: #{Size.words(@leftovers.sum(&:bytes))}"
 
       def kept

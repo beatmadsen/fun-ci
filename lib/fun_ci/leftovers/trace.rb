@@ -10,9 +10,9 @@ module FunCi
     # in a folder fun-ci 2.5.0 made before records, the one a worktree in it
     # belongs to. Either is trusted only when the folder is named for it.
     module Trace
-      # The .git files of a slot's worktree and a job's, each naming
+      # A slot's worktree and a job's, each holding a .git file that names
       # <common dir>/worktrees/<id>.
-      WORKTREE_LINKS = %w[worktrees/slot-*/.git jobs/*/.git].freeze
+      WORKTREES = %w[worktrees/slot-* jobs/*].freeze
 
       # The repository's git common directory, or nil when nothing in the
       # folder names one it is named for.
@@ -20,14 +20,17 @@ module FunCi
         Pipeline::RepositoryRecord.read(folder) || through_worktrees(folder)
       end
 
-      def self.through_worktrees(folder)
+      # The git common directory the .git file of `worktree` names, when the
+      # project folder `folder` is named for it; nil otherwise, as when the
+      # .git is a folder or names another repository.
+      def self.worktree_repository(worktree, folder)
         name = File.basename(folder)
-        candidates(folder).find { |common| Pipeline::Worktrees.folder_name(common) == name }
+        named_commons(File.join(worktree, ".git")).find { |common| Pipeline::Worktrees.folder_name(common) == name }
       end
 
-      def self.candidates(folder)
-        links = WORKTREE_LINKS.flat_map { |pattern| Dir.glob(File.join(folder, pattern)).sort }
-        links.lazy.flat_map { |link| named_commons(link) }
+      def self.through_worktrees(folder)
+        worktrees = WORKTREES.flat_map { |pattern| Dir.glob(File.join(folder, pattern)).sort }
+        worktrees.lazy.filter_map { |worktree| worktree_repository(worktree, folder) }.first
       end
 
       # The common directory as the link names it (relative to the worktree,
@@ -52,7 +55,7 @@ module FunCi
       rescue SystemCallError
         nil
       end
-      private_class_method :through_worktrees, :candidates, :named_commons, :gitdir, :real_path
+      private_class_method :through_worktrees, :named_commons, :gitdir, :real_path
     end
   end
 end

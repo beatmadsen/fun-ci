@@ -16,7 +16,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `fun-ci prune --leftovers --dry-run` lists the worktree slots a repository's
   pool no longer hands out: a slot numbered at or past the largest
   `worktree_slots` any checkout of the repository sets (2 where none does),
-  once nobody has taken it for a day.
+  once nobody has taken it for a day. `fun-ci prune --leftovers` removes
+  its worktree with git's entry for it, its lock and its waiting mark.
+- `fun-ci prune --leftovers` removes what `--dry-run` lists, from any
+  directory, printing each line as it goes. It skips and names one in use,
+  reports an error removing one and goes on, and never removes a worktree in
+  use as a cache or anything fun-ci didn't make.
 
 ### Changed
 - A stage's processes still in its group when the stage ends are ended with

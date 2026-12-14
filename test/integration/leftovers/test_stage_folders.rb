@@ -9,9 +9,12 @@ require "fun_ci/leftovers/machine"
 class TestStageFolders < Minitest::Test
   GONE = 4001
   LIVING = 4002
-  ALIVE = ->(pid) { pid == LIVING }
 
-  def setup = @state = Dir.mktmpdir("state")
+  def setup
+    @state = Dir.mktmpdir("state")
+    @living = [LIVING]
+  end
+
   def teardown = FileUtils.rm_rf(@state)
 
   def test_should_list_the_folder_of_a_process_that_is_gone
@@ -44,12 +47,30 @@ class TestStageFolders < Minitest::Test
     assert_operator leftovers.first.bytes, :>=, 20_000
   end
 
+  def test_should_remove_the_folder_of_a_process_that_is_gone
+    folder = stage_folder("#{GONE}-abc")
+    kind.remove(kind.leftovers.first)
+
+    refute_path_exists folder
+  end
+
+  # A new process may take the pid between the listing and the removal.
+  def test_should_keep_a_folder_whose_pid_names_a_process_again
+    folder = stage_folder("#{GONE}-abc")
+    leftover = kind.leftovers.first
+    @living << GONE
+
+    assert_equal [:in_use, true], [kind.remove(leftover), File.directory?(folder)]
+  end
+
   private
 
   def stage_folder(name) = File.join(@state, "stages", name).tap { |path| FileUtils.mkdir_p(path) }
 
-  def leftovers
+  def leftovers = kind.leftovers
+
+  def kind
     machine = FunCi::Leftovers::Machine.new(state_dir: @state, db: nil, now: Time.now)
-    FunCi::Leftovers::Kinds::StageFolders.new(machine, alive: ALIVE).leftovers
+    FunCi::Leftovers::Kinds::StageFolders.new(machine, alive: ->(pid) { @living.include?(pid) })
   end
 end

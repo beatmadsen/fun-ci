@@ -2,29 +2,39 @@
 
 require_relative "../../test_helper"
 require "fun_ci/leftovers/own_entries"
+require "fun_ci/pipeline/worktrees"
 
 # fun-ci's entries in its state folder are known by their exact names
 # (architecture.md, State and its lifetimes); anything else in a project
 # folder is the project's.
 class TestOwnEntries < Minitest::Test
+  REPOSITORY = "/code/app/.git"
+
   def setup
     @state = Dir.mktmpdir("state")
-    @folder = File.join(@state, "projects", "app-0123456789ab")
+    @folder = File.join(@state, "projects", FunCi::Pipeline::Worktrees.folder_name(REPOSITORY))
   end
 
   def teardown = FileUtils.rm_rf(@state)
 
   def test_should_find_a_slot_s_worktree
-    slot = make("worktrees/slot-0")
+    slot = worktree("worktrees/slot-0", REPOSITORY)
 
     assert_equal [slot], entries.worktrees
   end
 
   def test_should_find_a_job_s_worktree_by_its_git_file
-    job = make("jobs/nightly")
-    File.write(File.join(job, ".git"), "gitdir: /code/app/.git/worktrees/nightly\n")
+    job = worktree("jobs/nightly", REPOSITORY)
 
     assert_equal [job], entries.worktrees
+  end
+
+  # A clone of another repository, say, that someone made where a slot's
+  # worktree would be: the project's (acceptance-tests.md, AT-14.12).
+  def test_should_not_count_a_folder_whose_git_names_another_repository
+    worktree("worktrees/slot-0", "/code/other/.git")
+
+    assert_empty entries.worktrees
   end
 
   def test_should_not_take_a_folder_in_jobs_without_a_git_file_for_a_worktree
@@ -42,7 +52,7 @@ class TestOwnEntries < Minitest::Test
 
   def test_should_not_look_in_a_folder_not_named_for_a_repository
     @folder = File.join(@state, "projects", "notes")
-    make("worktrees/slot-0")
+    worktree("worktrees/slot-0", REPOSITORY)
 
     assert_empty entries.worktrees
   end
@@ -65,5 +75,13 @@ class TestOwnEntries < Minitest::Test
 
   def entries = FunCi::Leftovers::OwnEntries.new(@state)
   def make(path) = File.join(@folder, path).tap { |dir| FileUtils.mkdir_p(dir) }
+
+  # A worktree's folder whose .git file names `repository`, as git writes it.
+  def worktree(path, repository)
+    dir = make(path)
+    File.write(File.join(dir, ".git"), "gitdir: #{repository}/worktrees/#{File.basename(dir)}\n")
+    dir
+  end
+
   def make_elsewhere = File.join(@state, "elsewhere").tap { |dir| FileUtils.mkdir_p(dir) }
 end

@@ -37,8 +37,20 @@ module FunCi
         end
       end
 
-      def lock_path(branch) = File.join(@root, "#{digest(branch)}.lock")
+      def lock_path(branch) = lock_of(digest(branch))
       def ticket_path(branch, ticket) = File.join(queue_dir(branch), ticket.name)
+
+      # Removes the turn files named for `digest` once nobody uses them: the
+      # queue's free tickets and its folder, then the lock, which a suite
+      # takes only after it entered its ticket. :removed, as when they are
+      # already gone, or :in_use, keeping the lock while the folder stays.
+      def remove_if_free(digest)
+        return :in_use unless TurnQueue.new(File.join(@root, digest)).remove_if_free
+
+        lock = lock_of(digest)
+        removed = LockFile.remove_if_free(lock, &TurnQueue::NOTHING_GUARDED)
+        removed || !File.exist?(lock) ? :removed : :in_use
+      end
 
       private
 
@@ -70,6 +82,7 @@ module FunCi
       def let_go(tickets) = tickets.tap { @wait.call(tickets) }
 
       def queue_dir(branch) = File.join(@root, digest(branch))
+      def lock_of(digest) = File.join(@root, "#{digest}.lock")
       def digest(branch) = Digest::SHA256.hexdigest(branch)[0, 16]
     end
   end

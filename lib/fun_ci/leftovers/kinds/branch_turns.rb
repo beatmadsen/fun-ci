@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative "../gone"
 require_relative "../leftover"
 require_relative "../own_entries"
 require_relative "../size"
@@ -16,17 +17,21 @@ module FunCi
       # The files are named for a digest of the branch, so the branch is named
       # when a run in the database names it.
       class BranchTurns
-        IDLE_FOR = 86_400
-
         def initialize(machine)
           @machine = machine
           @entries = OwnEntries.new(machine.state_dir)
         end
 
         def leftovers
-          idle = last_changes.select { |stem, changed| changed < @machine.now - IDLE_FOR && free?(stem) }
+          idle = last_changes.select { |stem, changed| changed < @machine.now - Gone::DAY && free?(stem) }
           names = branch_names
           idle.map { |stem, changed| leftover(stem, changed, names[File.basename(stem)]) }
+        end
+
+        # :removed, or :in_use while a slow suite holds the lock or a ticket.
+        def remove(leftover)
+          stem = leftover.path
+          Pipeline::SlowTurns.new(File.dirname(stem)).remove_if_free(File.basename(stem))
         end
 
         private

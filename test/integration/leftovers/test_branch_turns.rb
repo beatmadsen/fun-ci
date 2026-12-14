@@ -14,6 +14,7 @@ class TestBranchTurns < Minitest::Test
   TWO_DAYS_AGO = NOW - (2 * 86_400)
   AN_HOUR_AGO = NOW - 3600
   TICKET = "00000000000000000007-00000000000000000042.lock"
+  WAITING = FunCi::Pipeline::TurnTicket.new(place: 7, id: 43)
 
   def setup
     @state = Dir.mktmpdir("state")
@@ -102,6 +103,30 @@ class TestBranchTurns < Minitest::Test
     assert_empty leftovers
   end
 
+  def test_should_remove_an_idle_branch_s_turn_files
+    last_used(TWO_DAYS_AGO)
+    kind.remove(leftovers.first)
+
+    assert_empty Dir.children(File.dirname(@queue))
+  end
+
+  def test_should_keep_the_lock_while_a_ticket_taken_after_the_listing_is_held
+    last_used(TWO_DAYS_AGO)
+    leftover = leftovers.first
+    outcome = FunCi::Pipeline::TurnQueue.new(@queue).holding(WAITING) { [kind.remove(leftover), turn_files] }
+
+    assert_equal [:in_use, [@queue, "#{@queue}.lock", File.join(@queue, WAITING.name)]], outcome
+  end
+
+  # Another prune, say, removed them between the listing and the removal.
+  def test_should_answer_removed_for_turn_files_gone_since_the_listing
+    last_used(TWO_DAYS_AGO)
+    leftover = leftovers.first
+    FileUtils.rm_rf([@queue, "#{@queue}.lock"])
+
+    assert_equal :removed, kind.remove(leftover)
+  end
+
   private
 
   def last_used(time)
@@ -115,8 +140,11 @@ class TestBranchTurns < Minitest::Test
     @db.execute("INSERT INTO pipeline_runs (commit_hash, branch) VALUES ('abc', ?)", [branch])
   end
 
-  def leftovers
+  def leftovers = kind.leftovers
+  def turn_files = Dir.glob(["#{@queue}{,.lock}", "#{@queue}/*"])
+
+  def kind
     machine = FunCi::Leftovers::Machine.new(state_dir: @state, db: @db, now: NOW)
-    FunCi::Leftovers::Kinds::BranchTurns.new(machine).leftovers
+    FunCi::Leftovers::Kinds::BranchTurns.new(machine)
   end
 end

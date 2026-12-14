@@ -686,7 +686,12 @@ files.
   (`LockFile.remove_if_free`) locks without waiting, removes the thing the
   lock guards, and unlinks the path while it still holds the lock. Every taker
   goes through it: the pool's slots, the jobs, the branches' turns and the
-  waiting marks. fun-ci makes a lock file only for an entry it can name as its
+  waiting marks. A branch's queue folder is not guarded by the branch's turn
+  lock: a slow suite enters its ticket before it takes the turn, and lets the
+  turn go while it waits. So a remover takes each free ticket through
+  `LockFile.remove_if_free`, then removes the folder with `rmdir`, which fails
+  while any ticket is in it, and only then the lock. A folder that is not
+  empty stays, and so does its lock. fun-ci makes a lock file only for an entry it can name as its
   own. *Rejected:* a lock over each project folder, which would put every
   slot, job and turn of a project behind one lock.
 - **A project folder names its repository.** A folder's name is the

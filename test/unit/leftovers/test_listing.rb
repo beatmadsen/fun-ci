@@ -3,6 +3,8 @@
 require_relative "../../test_helper"
 require "fun_ci/leftovers/listing"
 require "fun_ci/leftovers/leftover"
+require "fun_ci/leftovers/finding"
+require "fun_ci/leftovers/kinds/branch_turns"
 
 # What `fun-ci prune --leftovers --dry-run` prints (acceptance-tests.md,
 # AT-14.4): a line per leftover, the total, and the worktrees kept as caches.
@@ -62,9 +64,18 @@ class TestLeftoverListing < Minitest::Test
     assert_includes lines, "Kept: 1 worktree in use as a cache"
   end
 
+  def test_should_say_which_kind_it_could_not_list_and_why
+    failure = FunCi::Leftovers::ListingFailure.new(kind: FunCi::Leftovers::Kinds::BranchTurns,
+                                                   error: RuntimeError.new("locked"))
+    lines = FunCi::Leftovers::Listing.new(STATE, finding([], [failure]), [SLOT]).lines
+
+    assert_includes lines, "Couldn't list the leftovers of kind BranchTurns: locked"
+  end
+
   private
 
-  def listing(leftovers, worktrees = [SLOT]) = FunCi::Leftovers::Listing.new(STATE, leftovers, worktrees)
+  def listing(leftovers, worktrees = [SLOT]) = FunCi::Leftovers::Listing.new(STATE, finding(leftovers, []), worktrees)
+  def finding(leftovers, failures) = FunCi::Leftovers::Finding.new(leftovers: leftovers, failures: failures)
 
   def leftover(path, bytes)
     FunCi::Leftovers::Leftover.new(kind: nil, path: path, reason: "its process is gone", bytes: bytes)

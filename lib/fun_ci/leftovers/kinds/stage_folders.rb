@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "fileutils"
 require_relative "../leftover"
 require_relative "../own_entries"
 require_relative "../size"
@@ -19,11 +20,21 @@ module FunCi
         end
 
         def leftovers
-          gone = @entries.stage_folders.select { |path| Pipeline::StageDirOwner.gone?(File.basename(path), alive: @alive) }
+          gone = @entries.stage_folders.select { |path| gone?(path) }
           gone.map { |path| leftover(path) }
         end
 
+        # :in_use when a process took the pid again since the listing.
+        def remove(leftover)
+          return :in_use unless gone?(leftover.path)
+
+          FileUtils.rm_rf(leftover.path)
+          :removed
+        end
+
         private
+
+        def gone?(path) = Pipeline::StageDirOwner.gone?(File.basename(path), alive: @alive)
 
         def leftover(path)
           pid = File.basename(path)[Pipeline::StageDirOwner::NAME, 1]

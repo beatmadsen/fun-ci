@@ -2,6 +2,7 @@
 
 require_relative "../../test_helper"
 require "fun_ci/leftovers/catalogue"
+require "sqlite3"
 
 # The catalogue walks the kinds of leftover in its order, and a path one kind
 # lists is not listed again by a later one (architecture.md, State and its
@@ -32,7 +33,18 @@ class TestLeftoverCatalogue < Minitest::Test
     assert_equal %w[first], leftovers(kinds).map(&:reason)
   end
 
+  # A read under the dry run's immutable connection fails when a checkpoint
+  # lands under it, say.
+  def test_should_keep_a_kind_s_error_and_list_the_others
+    failing = FixedKind.new("/state/a", "first")
+    failing.define_singleton_method(:leftovers) { raise SQLite3::CorruptException, "database disk image is malformed" }
+    finding = find([failing, FixedKind.new("/state/b", "second")])
+
+    assert_equal [[failing], %w[second]], [finding.failures.map(&:kind), finding.leftovers.map(&:reason)]
+  end
+
   private
 
-  def leftovers(kinds) = FunCi::Leftovers::Catalogue.leftovers(MACHINE, kinds: kinds)
+  def find(kinds) = FunCi::Leftovers::Catalogue.finding(MACHINE, kinds: kinds)
+  def leftovers(kinds) = find(kinds).leftovers
 end

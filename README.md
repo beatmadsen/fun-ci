@@ -272,7 +272,7 @@ fun-ci extract <stage> --output <file>          Try a stage's extractors on a sa
 fun-ci trigger <commit> <branch>                Run the whole pipeline in the foreground
 fun-ci trigger --background <commit> <branch>   Start the pipeline in the background (what post-commit runs)
 fun-ci prune                                    Remove fun-ci's worktrees when no pipeline is running
-fun-ci prune --leftovers --dry-run                List what fun-ci left in its state folder, with sizes, and change nothing
+fun-ci prune --leftovers [--dry-run]            Remove what fun-ci left behind on this machine, or only list it
 ```
 
 `fun-ci --help` lists every option, and `fun-ci COMMAND --help` a command's own.

@@ -1385,7 +1385,9 @@ lines as it goes, and nothing else
 **And** a worktree in use as a cache is never removed, nor an entry fun-ci
 didn't make, such as a project's link beside the slots
 **And** an error removing one is reported and the others go on; it exits 0,
-and 1 only when the database can't be opened.
+and 1 only when the database can't be opened
+**And** a branch's queue folder goes only once it is empty, so a waiting
+suite's ticket, the folder and the branch's lock stay.
 
 ### 14.10 A project folder with no worktree, unused for a week, is emptied of fun-ci's entries
 **Given** a project folder holding no worktree, whose lock files, queue

@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative "finding"
 require_relative "leftover"
 require_relative "machine"
 require_relative "kinds/stage_folders"
@@ -14,9 +15,11 @@ module FunCi
     module Catalogue
       KINDS = [Kinds::StageFolders, Kinds::BranchTurns, Kinds::SlotsBeyondPool].freeze
 
-      # A path one kind lists is not listed again by a later one.
-      def self.leftovers(machine, kinds: KINDS)
-        kinds.flat_map { |kind| kind.new(machine).leftovers }.uniq(&:path)
+      # The leftovers every kind lists, and the failure of each kind whose
+      # listing raised. A path one kind lists is not listed again by a later one.
+      def self.finding(machine, kinds: KINDS)
+        found = kinds.map { |kind| Finding.of(kind, machine) }.reduce(Finding::NONE, :+)
+        Finding.new(leftovers: found.leftovers.uniq(&:path), failures: found.failures)
       end
     end
   end
