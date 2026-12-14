@@ -7,12 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `fun-ci prune --leftovers --dry-run` lists what fun-ci has left in its state
+  folder, each with its size and why it is a leftover, and then the total. It
+  changes nothing: no file is removed and no database is made or written. It
+  lists the turn files of branches idle for a day and the folders of stages
+  whose process is gone.
+
+### Changed
+- A stage's processes still in its group when the stage ends are ended with
+  it. A process that starts a session of its own (`setsid`) stays, so a daemon
+  a stage starts keeps running.
+- An extractor's child still printing after its command exits is ended at
+  once. What it prints within the short drain after the command is lost,
+  unless it is in a session of its own.
+
 ### Fixed
 - A daily or weekly job runs once a day or once a week per repository, in
   whichever checkout commits. Each git worktree of a repository, such as one
   an agent makes for a task, used to find every job never run and start it
   again. `fun-ci jobs`, `status`, `events` and the console show the job's
   latest run in any checkout of the repository.
+- The evidence of a failed stage in a run beyond the newest 50 of a checkout
+  is dropped with the run's output. It was kept, and grew the database.
+- The console's log, `.fun-ci/console.log`, no longer grows without end: past
+  1 MB, the console keeps its newest half when it starts.
 
 ## [2.5.0] - 2026-11-11
 
