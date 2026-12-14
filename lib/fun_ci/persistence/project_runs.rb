@@ -26,10 +26,11 @@ module FunCi
         query("AND branch = ? ORDER BY id DESC LIMIT ?", branch, limit)
       end
 
-      # Drops the kept output and an older fun-ci's failures of every run but the
-      # project's newest `keep`, and marks their stages pruned.
+      # Drops the kept output, the evidence and an older fun-ci's failures of every
+      # run but the project's newest `keep`, and marks their stages pruned.
       def forget_output(keep:)
-        @db.execute("UPDATE stage_jobs SET output_tail = NULL, failures = NULL, pruned = 1 WHERE pipeline_run_id IN " \
+        @db.execute("UPDATE stage_jobs SET output_tail = NULL, failures = NULL, evidence = NULL, pruned = 1 " \
+                    "WHERE pipeline_run_id IN " \
                     "(SELECT id FROM pipeline_runs WHERE project_path = ? ORDER BY id DESC LIMIT -1 OFFSET ?)",
                     [@project, keep])
       end
