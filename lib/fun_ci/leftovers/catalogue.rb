@@ -10,7 +10,9 @@ require_relative "kinds/bare_folders"
 require_relative "kinds/branch_turns"
 require_relative "kinds/slots_beyond_pool"
 require_relative "kinds/gone_checkouts"
+require_relative "kinds/old_runs"
 require_relative "kinds/stray_outputs"
+require_relative "kinds/free_pages"
 
 module FunCi
   module Leftovers
@@ -27,7 +29,9 @@ module FunCi
         Kinds::BranchTurns,
         Kinds::SlotsBeyondPool,
         Kinds::GoneCheckouts,
-        Kinds::StrayOutputs
+        Kinds::OldRuns,
+        Kinds::StrayOutputs,
+        Kinds::FreePages
       ].freeze
 
       # The leftovers every kind lists, and the failure of each kind whose

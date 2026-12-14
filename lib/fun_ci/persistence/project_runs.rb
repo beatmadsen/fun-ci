@@ -7,6 +7,8 @@ module FunCi
     # The runs of one project. Every project records its runs in the same
     # database, so each query is scoped to the project's path.
     class ProjectRuns
+      HOLDING_OUTPUT = "(output_tail IS NOT NULL OR failures IS NOT NULL OR evidence IS NOT NULL)"
+
       def initialize(db, project)
         @db = db
         @project = project
@@ -40,6 +42,14 @@ module FunCi
         @db.execute("SELECT id FROM stage_jobs WHERE pipeline_run_id IN " \
                     "(SELECT id FROM pipeline_runs WHERE project_path = ? ORDER BY id DESC LIMIT -1 OFFSET ?)",
                     [@project, keep]).flatten
+      end
+
+      # How many stages of runs but the project's newest `keep` still hold what forget_output drops,
+      # whatever they are marked: an older fun-ci marked stages pruned and kept their evidence.
+      def stages_holding_output_beyond(keep:)
+        @db.get_first_value("SELECT COUNT(*) FROM stage_jobs WHERE #{HOLDING_OUTPUT} AND pipeline_run_id IN " \
+                            "(SELECT id FROM pipeline_runs WHERE project_path = ? ORDER BY id DESC LIMIT -1 OFFSET ?)",
+                            [@project, keep])
       end
 
       private

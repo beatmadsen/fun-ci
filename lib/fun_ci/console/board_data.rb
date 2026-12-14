@@ -21,9 +21,7 @@ module FunCi
       # How many of a branch's runs are read to fold its cancelled ones and
       # find its standing against the trunk.
       BRANCH_WINDOW = 100
-      # How many branches the board holds at most: those whose newest run
-      # changed most recently, so old failures leave it in time.
-      RECENT_BRANCHES = 20
+      RECENT_BRANCHES = Persistence::PipelineRun::BOARD_BRANCHES
 
       # seams: a BoardSeams.
       def initialize(db, page_size: 15, seams: BoardSeams.new)

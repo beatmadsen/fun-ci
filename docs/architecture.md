@@ -327,7 +327,7 @@ commands that ask about commits (`lib/fun_ci/agent/`).
   newer commit's run and takes no branch's row from it.
 - **Evidence is kept only for failures**: the last 200 lines (64 KB) of a
   failed or over-budget stage's output, and what the extractors picked out,
-  pruned to a project's 50 newest runs. How much more is kept, and how, is the
+  pruned to a checkout's 50 newest runs. How much more is kept, and how, is the
   next section.
 - **`events` is the difference between two looks at the runs**, so it needs no
   events table: every event follows from the stage rows and their finish order.
@@ -381,7 +381,7 @@ moment a stage fails (`lib/fun_ci/evidence/`); what the agent sees is in
   `budget`. The `output_tail` and `failures` columns are still written, for an
   older fun-ci sharing the database.
 - **The raw output is a gzip file per stage beside the database**, kept for a
-  project's 10 newest runs, because SQLite doesn't give a deleted blob's space
+  checkout's 10 newest runs, because SQLite doesn't give a deleted blob's space
   back without a `VACUUM` and one database serves every project. It is there
   for when the extractors chose wrong. `Persistence::Retention` prunes it with
   the evidence (50 runs), and removes any whose stage row is gone.

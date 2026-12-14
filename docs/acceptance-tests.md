@@ -503,7 +503,7 @@ than 200 lines, with colour codes
 are kept with it; the slow suite's too
 **And** an overrun keeps what the stage printed before it was killed
 **And** a passing stage keeps nothing, and a new run drops the kept output of
-the project's runs older than its 50 newest.
+the runs of its checkout older than their 50 newest.
 *Bites:* today an overrun's output is discarded and the slow suite's is never
 read.
 
@@ -702,7 +702,7 @@ the order they finished, as the verdict does (`--need` as for `status`)
 `passed`.
 
 ### 10.3 A run whose evidence was pruned says so
-**Given** a failed run older than the project's 50 newest
+**Given** a failed run older than its checkout's 50 newest
 **When** `fun-ci why` names it
 **Then** it says its evidence is no longer kept and why, exits 1, and with
 `--json` gives `evidence` null and `no_evidence` `pruned`.
@@ -725,7 +725,7 @@ value is nowhere in the database.
 **Then** it prints the output's first 1 MB up to a line end, a marker line
 saying how many bytes were dropped, and its last 7 MB from a line start
 **And** `why` names the `--raw` command, since the run is one of the
-project's 10 newest.
+checkout's 10 newest.
 
 ### 10.7 Every stage script knows its stage
 **Given** stage scripts that print `FUN_CI_STAGE`

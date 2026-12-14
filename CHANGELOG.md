@@ -33,6 +33,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   project's stays, and so do the folders holding it. A repository under
   `/Volumes`, `/media`, `/run/media` or `/mnt` is not gone while its disk is
   away.
+- `fun-ci prune --leftovers` removes a checkout's final runs beyond its newest
+  1,000 (a commit's runs together, and never a run of one of the 20 branches
+  the console shows), with their trunk checks and hidden branches, and the
+  evidence and raw output kept past the newest 50 and 10 runs of a checkout
+  that no longer runs. It gives back the database file's free pages once a
+  quarter of the file is free and no run or job is active.
 
 ### Changed
 - A stage's processes still in its group when the stage ends are ended with

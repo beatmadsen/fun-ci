@@ -70,6 +70,10 @@ module FunCi
         query(db, "ORDER BY id DESC LIMIT ?", limit)
       end
 
+      # How many branches the board holds at most: those whose newest run
+      # changed most recently, so old failures leave it in time.
+      BOARD_BRANCHES = 20
+
       # How much a branch whose newest run has a status needs you: a failure most.
       NEEDING = "CASE status WHEN 'failed' THEN 0 WHEN 'timed_out' THEN 1 WHEN 'running' THEN 2 " \
                 "WHEN 'scheduled' THEN 3 WHEN 'completed' THEN 4 ELSE 5 END"

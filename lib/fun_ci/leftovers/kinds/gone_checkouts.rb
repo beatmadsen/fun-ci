@@ -2,6 +2,7 @@
 
 require_relative "../leftover"
 require_relative "../gone"
+require_relative "../counts"
 require_relative "../size"
 require_relative "../../persistence/checkout_rows"
 
@@ -23,10 +24,12 @@ module FunCi
         def leftovers
           return [] if @machine.db.nil?
 
-          gone = Persistence::CheckoutRows.paths(@machine.db).select { |path| Gone.path?(path, exist: @exist) }
-          unused = gone.reject { |path| rows(path).in_use?(unused_since) }
-          unused.map { |path| leftover(path) }
+          taken = Persistence::CheckoutRows.paths(@machine.db).select { |path| takes?(path) }
+          taken.map { |path| leftover(path) }
         end
+
+        # Whether the checkout is gone, and unused for a week.
+        def takes?(path) = Gone.path?(path, exist: @exist) && !rows(path).in_use?(unused_since)
 
         def remove(leftover)
           return :in_use unless Gone.path?(leftover.path, exist: @exist)
@@ -48,14 +51,8 @@ module FunCi
         def reason(checkout)
           newest = checkout.newest
           since = newest ? " since #{newest.utc.strftime("%Y-%m-%d")}" : ""
-          "gone#{since}: #{counts(checkout.counts)}"
+          "gone#{since}: #{Counts.words(checkout.counts)}"
         end
-
-        def counts(counted)
-          counted.map { |label, rows| "#{format_number(rows)} #{label}#{"s" unless rows == 1}" }.join(", ")
-        end
-
-        def format_number(number) = number.to_s.reverse.scan(/\d{1,3}/).join(",").reverse
       end
     end
   end
