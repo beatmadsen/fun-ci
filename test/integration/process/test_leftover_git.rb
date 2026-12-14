@@ -1,0 +1,43 @@
+# frozen_string_literal: true
+
+require_relative "../../test_helper"
+require_relative "../../support/imported_repo"
+require "fun_ci/leftovers/git"
+
+# Leftovers::Git against real git (acceptance-tests.md, AT-14.11): what git
+# lists as a repository's worktrees, and what `git worktree remove` takes.
+# The commands and their parsing are pinned in test_leftover_git.rb.
+class TestLeftoverGit < Minitest::Test
+  MADE_AT = 1_700_000_000
+
+  def setup
+    @repo = ImportedRepo.create.commit("refs/heads/main", { "a.txt" => "a\n" }, at: MADE_AT)
+    @repo.import(moved_at: MADE_AT)
+    @state = Dir.mktmpdir("state")
+    @review = File.join(@state, "review")
+    @slot = File.join(@state, "projects", "app-0123456789ab", "worktrees", "slot-1")
+    @repo.git("worktree", "add", "--detach", @review, "main")
+    @repo.git("worktree", "add", "--detach", @slot, "main")
+  end
+
+  def teardown
+    FileUtils.rm_rf(@state)
+    @repo.remove
+  end
+
+  def test_should_list_the_checkout_and_a_worktree_added_by_hand_but_not_a_slot
+    assert_equal [File.realpath(@repo.dir), File.realpath(@review)], git.checkouts(repository)
+  end
+
+  def test_should_remove_a_slot_with_git_s_entry_for_it_and_keep_the_hand_added_worktree_s
+    git.remove_worktree(repository, @slot)
+
+    listed = @repo.git("worktree", "list", "--porcelain").scan(/^worktree (.+)$/).flatten
+    assert_equal [false, [File.realpath(@repo.dir), File.realpath(@review)]], [File.exist?(@slot), listed]
+  end
+
+  private
+
+  def git = FunCi::Leftovers::Git.new(@state)
+  def repository = File.realpath(File.join(@repo.dir, ".git"))
+end

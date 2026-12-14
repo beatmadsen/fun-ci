@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   changes nothing: no file is removed and no database is made or written. It
   lists the turn files of branches idle for a day and the folders of stages
   whose process is gone.
+- `fun-ci prune --leftovers --dry-run` lists the worktree slots a repository's
+  pool no longer hands out: a slot numbered at or past the largest
+  `worktree_slots` any checkout of the repository sets (2 where none does),
+  once nobody has taken it for a day.
 
 ### Changed
 - A stage's processes still in its group when the stage ends are ended with
