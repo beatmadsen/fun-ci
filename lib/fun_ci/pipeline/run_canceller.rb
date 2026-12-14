@@ -101,8 +101,8 @@ module FunCi
 
       def kill(pid)
         @killer.call("KILL", pid)
-      rescue Errno::ESRCH
-        # Gone already.
+      rescue Errno::ESRCH, Errno::EPERM
+        # Gone already, or (EPERM on macOS) a group with only zombies left.
       end
     end
   end

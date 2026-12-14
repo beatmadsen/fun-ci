@@ -18,7 +18,12 @@ class TestRunCanceller < Minitest::Test
   end
 
   def test_should_carry_on_past_a_process_that_is_already_gone
-    assert_equal ALL, signals_sent(RUN, gone: [100, -300])
+    assert_equal ALL, signals_sent(RUN, answers: { 100 => Errno::ESRCH, -300 => Errno::ESRCH })
+  end
+
+  # On macOS a group left with only zombies, such as a stage's leader not yet reaped, answers EPERM.
+  def test_should_carry_on_past_a_group_left_with_only_zombies
+    assert_equal ALL, signals_sent(RUN, answers: { -300 => Errno::EPERM })
   end
 
   def test_should_send_nothing_to_a_run_whose_slot_nobody_holds
@@ -52,11 +57,12 @@ class TestRunCanceller < Minitest::Test
 
   private
 
-  def signals_sent(run, gone: [], alive: ->(_lock) { true }, table: -> { [] })
+  # answers: the error the kill raises, by target.
+  def signals_sent(run, answers: {}, alive: ->(_lock) { true }, table: -> { [] })
     sent = []
     killer = lambda do |signal, pid|
       sent << [signal, pid]
-      raise Errno::ESRCH if gone.include?(pid)
+      raise answers[pid] if answers.key?(pid)
     end
     FunCi::Pipeline::RunCanceller.new(killer: killer, slot_held: alive, process_table: table).stop(run)
     sent

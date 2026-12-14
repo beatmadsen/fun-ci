@@ -2,15 +2,17 @@
 
 require_relative "../pipeline/git_environment"
 require_relative "command_reading"
+require_relative "command_end"
 
 module FunCi
   module Evidence
     # Runs a project's extractor command as stage scripts are run: in the
     # worktree, with the clean git environment, in a process group of its
     # own, killed with everything it started when `seconds` run out or when it
-    # prints more than `limit` bytes. Its stdin is a file in `scratch`, and
-    # its stderr another. A process that leaves the group (setsid) can't be
-    # killed with it, so reading stops once the time and the drain are over.
+    # prints more than `limit` bytes; once it ends and its output has drained,
+    # the rest of its group goes too (CommandEnd). Its stdin is a file in
+    # `scratch`, and its stderr another. A process that leaves the group
+    # (setsid) is left, so reading stops once the time and the drain are over.
     class CommandRunner
       Ran = Data.define(:stdout, :stderr, :exit_status, :killed)
       # bytes: the most of stdout kept; drain: seconds to read on after the command ends.
@@ -30,7 +32,8 @@ module FunCi
         reader, writer = IO.pipe
         pid = spawn(command, writer, env)
         writer.close
-        finish(pid, CommandReading.start(reader, @limit, -> { kill(pid) }), seconds)
+        ending = CommandEnd.new(Process.detach(pid), method(:kill))
+        finish(ending, CommandReading.start(reader, @limit, ending.method(:stop)), seconds)
       end
 
       private
@@ -42,14 +45,11 @@ module FunCi
                       in: path("context.json"), out: writer, err: path("stderr"), pgroup: true, chdir: @dir)
       end
 
-      def finish(pid, reading, seconds)
-        waiter = Process.detach(pid)
-        out_of_time = waiter.join(seconds).nil?
-        kill(pid) if out_of_time
-        status = waiter.value
-        stdout = reading.finish(@drain)
+      def finish(ending, reading, seconds)
+        ended = ending.await(reading, seconds, @drain)
+        stdout = ended.stdout
         Ran.new(stdout: text(stdout.byteslice(0, @limit)), stderr: text(File.binread(path("stderr"))),
-                exit_status: status.exitstatus, killed: killed(out_of_time, stdout))
+                exit_status: ended.status.exitstatus, killed: killed(ended.out_of_time, stdout))
       end
 
       def killed(out_of_time, stdout)

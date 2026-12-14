@@ -42,9 +42,23 @@ class TestEvidenceCommandRunner < Minitest::Test
     end
   end
 
-  # What the command started may print after the command itself has ended.
-  def test_should_keep_what_the_command_s_children_print_within_the_drain
-    assert_equal "early\nlate\n", ran("(sleep 0.2; echo late) & echo early", drain: 10).stdout
+  # Once the drain is over (AT-14.8).
+  def test_should_end_a_child_left_in_the_command_s_group
+    Lifeline.open(@dir) do |lifeline|
+      ran("#{lifeline.hold}; sleep 300 >/dev/null 2>&1 &")
+
+      assert(within_deadline { lifeline.all_ended? })
+    end
+  end
+
+  # What a process it started in a session of its own prints after the
+  # command has ended, once it has left (the FIFO); the rest of its group is
+  # killed as it ends (AT-14.8).
+  def test_should_keep_what_a_child_in_a_session_of_its_own_prints_within_the_drain
+    left = File.join(@dir, "left").tap { |path| File.mkfifo(path) }
+    late = "ruby -e 'Process.setsid; File.write(ARGV[0], %(left)); sleep 0.2; puts :late' #{left}"
+
+    assert_equal "early\nlate\n", ran("#{late} & read _ < #{left}; echo early", drain: 10).stdout
   end
 
   def test_should_not_wait_out_the_drain_once_everything_the_command_started_has_ended

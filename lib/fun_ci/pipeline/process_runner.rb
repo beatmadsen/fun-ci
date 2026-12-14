@@ -3,9 +3,8 @@
 require_relative "gate"
 require_relative "git_environment"
 require_relative "output_window"
-require_relative "process_tree"
-require_relative "group_kill"
-require_relative "../evidence/process_table"
+require_relative "group_end"
+require_relative "leader"
 
 module FunCi
   module Pipeline
@@ -29,14 +28,15 @@ module FunCi
       # fun-ci's own, the window what it prints is written to, what to do
       # with its pid when it runs over budget, before it is killed, the
       # open files it holds as long as it runs, such as a lock, and what it
-      # is run under (a Priorities prefix, "" for fun-ci's own priority), and
-      # how long its output may drain once it is killed.
-      Launch = Data.define(:chdir, :env, :output, :before_kill, :held, :priority, :drain)
+      # is run under (a Priorities prefix, "" for fun-ci's own priority), how
+      # long its output may drain once it is killed, and what ends what is
+      # left of its process group (GroupEnd).
+      Launch = Data.define(:chdir, :env, :output, :before_kill, :held, :priority, :drain, :group_end)
 
       class Launch
         def initialize(**given)
           super(chdir: Dir.pwd, env: {}, output: OutputWindow.in_memory, before_kill: nil, held: [], priority: "",
-                drain: DRAIN_SECONDS, **given)
+                drain: DRAIN_SECONDS, group_end: GroupEnd.new, **given)
         end
       end
 
@@ -47,8 +47,9 @@ module FunCi
       # own descriptors, which in a process with few files open may be the gate's.
       def self.held_descriptors(files) = files.each_with_index.to_h { |file, index| [FIRST_HELD + index, file] }
 
-      # A command started and let go, and the pipe that carries what it prints.
-      Started = Data.define(:pid, :reader)
+      # A command started and let go: its group's leader (Leader), and the
+      # pipe that carries what it prints.
+      Started = Data.define(:leader, :reader)
 
       def run_process_with_timeout(cmd, budget, launch: Launch.new, timer: BUDGET, &)
         await_process(start_process(cmd, launch, &), budget, launch: launch, timer: timer)
@@ -57,16 +58,20 @@ module FunCi
       # Starts the command and yields its pid before letting it run.
       def start_process(cmd, launch = Launch.new, &)
         reader, writer = IO.pipe
-        Started.new(pid: start(cmd, writer, launch, &), reader: reader)
+        Started.new(leader: Leader.new(start(cmd, writer, launch, &)), reader: reader)
       end
 
       # [what it printed, its status (nil when killed), whether it ran over budget].
+      # The budget runs until its output has closed and its leader has ended,
+      # so a leader that closes its output and runs on is over budget too. A
+      # leader that ended as the budget ran out, and was reaped, has finished.
       def await_process(started, budget, launch: Launch.new, timer: BUDGET)
-        printed = launch.output
-        reading = Thread.new { read_until_closed(started.reader, printed) }
-        return process_finished(started.pid, text(reading.value)) if timer.call(reading, budget)
+        leader = started.leader
+        ending = Thread.new { ended(started.reader, launch.output, leader) }
+        status = timer.call(ending, budget) ? ending.value : leader.claim_overrun
+        return finished(leader, status, launch) if status
 
-        over_budget(started.pid, reading, launch)
+        over_budget(leader, ending, launch)
       ensure
         ignoring_errors { started.reader.close }
       end
@@ -89,6 +94,13 @@ module FunCi
 
       def held(launch) = ProcessRunner.held_descriptors(launch.held)
 
+      # Its leader's status, once what it printed has been read, or nil once
+      # it was claimed for an overrun.
+      def ended(reader, printed, leader)
+        read_until_closed(reader, printed)
+        leader.ended
+      end
+
       # The reader may be closed while this thread still reads, once a killed
       # command's output has drained or stopped coming.
       def read_until_closed(reader, printed)
@@ -97,30 +109,28 @@ module FunCi
         printed
       end
 
-      # What looks at the stage before the kill does so while its output is still read.
-      def over_budget(pid, reading, launch)
-        launch.before_kill&.call(pid)
-        kill_process_group(pid)
-        [drained(reading, launch), nil, true]
+      # What looks at the stage before the kill does so while its output is
+      # still read. The leader is reaped only after the kill, so everything
+      # aimed at its group until then finds the group's id still held (Leader).
+      def over_budget(leader, ending, launch)
+        launch.before_kill&.call(leader.pid)
+        launch.group_end.overran(leader.pid)
+        leader.reap
+        [drained(ending, launch), nil, true]
       end
 
-      def drained(reading, launch)
-        reading.join(launch.drain)
+      def drained(ending, launch)
+        ending.join(launch.drain)
         text(launch.output)
       end
 
       def text(window) = window.text.force_encoding(Encoding.default_external)
 
-      def process_finished(pid, output)
-        _, status = Process.waitpid2(pid)
-        [output, status, false]
-      end
-
-      # With the group go what it started that left it (ProcessTree), found
-      # before the kill orphans them (GroupKill).
-      def kill_process_group(pid)
-        GroupKill.kill(pid, ProcessTree.escaped([pid], Evidence::ProcessTable.now))
-        ignoring_errors { Process.waitpid(pid) }
+      # The leader was reaped just now, as it ended; its group's end follows
+      # with no wait between (Leader).
+      def finished(leader, status, launch)
+        launch.group_end.finished(leader.pid)
+        [text(launch.output), status, false]
       end
 
       def ignoring_errors

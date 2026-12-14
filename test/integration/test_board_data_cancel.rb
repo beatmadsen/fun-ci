@@ -10,6 +10,7 @@ class TestBoardDataCancel < Minitest::Test
   include DatabaseTestSetup
 
   RUN = FunCi::Persistence::PipelineRun
+  JOB = FunCi::Persistence::StageJob
 
   def setup
     setup_test_db
@@ -31,6 +32,15 @@ class TestBoardDataCancel < Minitest::Test
     assert_equal "cancelled", RUN.find(@db, run_id)[:status]
   end
 
+  # On macOS a group left with only zombies, such as a stage's leader not yet reaped, answers EPERM.
+  def test_should_record_cancelled_a_run_whose_stage_group_has_only_zombies_left
+    run_id = running_run
+    JOB.store_pid(@db, JOB.create(@db, pipeline_run_id: run_id, stage: "fast"), 300)
+    cancel(run_id, refused: -300)
+
+    assert_equal "cancelled", RUN.find(@db, run_id)[:status]
+  end
+
   def test_should_leave_a_finished_run_alone
     run_id = running_run
     RUN.update_status(@db, run_id, "completed")
@@ -48,9 +58,15 @@ class TestBoardDataCancel < Minitest::Test
     end
   end
 
-  def cancel(run_id)
-    canceller = FunCi::Pipeline::RunCanceller.new(killer: ->(signal, pid) { @signals << [signal, pid] })
-    FunCi::Console::BoardData.new(@db,
-                                  seams: FunCi::Console::BoardSeams.new(run_canceller: canceller)).cancel_run(run_id)
+  def cancel(run_id, refused: nil)
+    seams = FunCi::Console::BoardSeams.new(run_canceller: canceller(refused))
+    FunCi::Console::BoardData.new(@db, seams: seams).cancel_run(run_id)
+  end
+
+  def canceller(refused)
+    FunCi::Pipeline::RunCanceller.new(killer: lambda do |signal, pid|
+      @signals << [signal, pid]
+      raise Errno::EPERM if pid == refused
+    end, process_table: -> { [] })
   end
 end
