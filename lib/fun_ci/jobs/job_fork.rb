@@ -3,6 +3,7 @@
 require_relative "job_run"
 require_relative "../persistence/database"
 require_relative "../pipeline/worktrees"
+require_relative "../pipeline/repository_record"
 require_relative "../pipeline/priorities"
 
 module FunCi
@@ -42,8 +43,10 @@ module FunCi
         end
       end
 
+      # The folder the job's lock is in names its repository first.
       def site(db)
         worktrees = Pipeline::Worktrees.new(@project)
+        Pipeline::RepositoryRecord.write(worktrees.folder, worktrees.repository)
         Site.new(project: @project, db: db, worktrees: worktrees, locks: Locks.new(worktrees.jobs_root),
                  clock: -> { Time.now })
       end

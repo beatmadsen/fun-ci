@@ -9,6 +9,7 @@ require "fun_ci/jobs/job_fork"
 require "fun_ci/pipeline/priorities"
 require "fun_ci/persistence/database"
 require "fun_ci/persistence/job_runs"
+require "fun_ci/pipeline/repository_record"
 
 # Each due job of the project starts in a process of its own, which runs it
 # in the job's own worktree (acceptance-tests.md, AT-13.7, AT-13.8). Only what
@@ -70,6 +71,13 @@ class TestJobFork < Minitest::Test
     capture_io { forked_to_the_end }
 
     assert_path_exists seen
+  end
+
+  # So that fun-ci can tell the folder's repository once it is gone (AT-14.2).
+  def test_should_name_the_repository_in_the_project_folder_the_job_runs_from
+    forked_to_the_end
+
+    assert_equal @project.common_dir, FunCi::Pipeline::RepositoryRecord.read(File.dirname(jobs_root))
   end
 
   # Its runner gone, a job's script still runs in the job's worktree, so the

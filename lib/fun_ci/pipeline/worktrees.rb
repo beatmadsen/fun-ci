@@ -14,22 +14,34 @@ module FunCi
     class Worktrees
       class GitError < StandardError; end
 
+      # A project folder's name: the repository's name and a digest of its git
+      # common directory, so every checkout of a repository shares one folder.
+      def self.folder_name(common) = "#{File.basename(File.dirname(common))}-#{Digest::SHA256.hexdigest(common)[0, 12]}"
+
       # state_dir: fun-ci's own (Persistence::StateDir).
       def initialize(project_root, state_dir: Persistence::StateDir.path(ENV))
         @project_root = project_root
         @state_dir = state_dir
       end
 
-      def root = File.join(fun_ci_dir, "worktrees")
+      # <state>/projects/<Worktrees.folder_name>: fun-ci's folder for the repository.
+      def folder = File.join(@state_dir, "projects", Worktrees.folder_name(repository))
+
+      # The real path of the repository's git common directory, which names its folder.
+      def repository
+        File.realpath(File.expand_path(git(@project_root, "rev-parse", "--git-common-dir").strip, @project_root))
+      end
+
+      def root = File.join(folder, "worktrees")
 
       # Where each daily and weekly job has a worktree of its own (Jobs::Locks).
-      def jobs_root = File.join(fun_ci_dir, "jobs")
+      def jobs_root = File.join(folder, "jobs")
 
       # Where each branch's slow suites take turns (SlowTurns).
-      def slow_turns_root = File.join(fun_ci_dir, "slow")
+      def slow_turns_root = File.join(folder, "slow")
 
       # Where fun-ci before 2.4 kept the worktrees: under the git directory.
-      def legacy_dir = File.join(common_dir, "fun-ci")
+      def legacy_dir = File.join(repository, "fun-ci")
 
       # Leaves +path+ as a clean detached checkout of +sha+. Ignored files stay,
       # so caches such as vendor/bundle survive between runs in the same slot,
@@ -53,17 +65,6 @@ module FunCi
       def prune = git(@project_root, "worktree", "prune")
 
       private
-
-      # <state>/projects/<repository's name>-<digest of its git directory>.
-      def fun_ci_dir
-        common = common_dir
-        name = File.basename(File.dirname(common))
-        File.join(@state_dir, "projects", "#{name}-#{Digest::SHA256.hexdigest(common)[0, 12]}")
-      end
-
-      def common_dir
-        File.realpath(File.expand_path(git(@project_root, "rev-parse", "--git-common-dir").strip, @project_root))
-      end
 
       # Whether +sha+ descends from the commit checked out at +path+.
       def descends?(path, sha)

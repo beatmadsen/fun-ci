@@ -7,6 +7,7 @@ require_relative "trigger_command"
 require_relative "slot_run"
 require_relative "slow_turns"
 require_relative "worktrees"
+require_relative "repository_record"
 require_relative "stale_pipeline_canceller"
 require_relative "workspaces"
 require_relative "trunk_run"
@@ -102,10 +103,14 @@ module FunCi
         slot_run.run(config_for(slot)).tap { @seams = slot_run.seams }
       end
 
+      # The folder the turns lock in names its repository first, as a root
+      # commit's run takes no slot from the pool, which would have named it.
       def with_slow_turns
         return @seams if @seams.slow_turns
 
-        @seams.with(slow_turns: SlowTurns.new(Worktrees.new(@project).slow_turns_root))
+        worktrees = Worktrees.new(@project)
+        RepositoryRecord.write(worktrees.folder, worktrees.repository)
+        @seams.with(slow_turns: SlowTurns.new(worktrees.slow_turns_root))
       end
 
       def cancel_stale_pipelines
