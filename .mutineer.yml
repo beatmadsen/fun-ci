@@ -39,3 +39,8 @@ ignore:
   # ProcessTree.descendants: the return once a round finds no more children,
   # removed. It only saves rounds; a round that finds nothing adds nothing.
   - 1189750f4cd8
+  # TurnQueue#ticket: `staged&.close` removed. Reached only when the queue's
+  # folder goes between the staged ticket's creation and its rename, which
+  # removes the staged file with it: no path names the file then, so nobody
+  # can wait on its lock, and the descriptor closes when it is collected.
+  - bdfa1ec10e4f

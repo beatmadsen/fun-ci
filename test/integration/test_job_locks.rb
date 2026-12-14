@@ -42,6 +42,15 @@ class TestJobLocks < Minitest::Test
     held&.release
   end
 
+  # Its last change then says when the job last ran, for the cleanup's "used".
+  def test_should_stamp_the_taker_s_pid
+    slot = @locks.take("soak")
+
+    assert_equal Process.pid.to_s, File.read(slot.lock_file)
+  ensure
+    slot&.release
+  end
+
   private
 
   def open_files = Dir.children("/dev/fd").size

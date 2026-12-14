@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require "fileutils"
+require_relative "../pipeline/lock_file"
 require_relative "../pipeline/slot"
 
 module FunCi
@@ -15,15 +15,12 @@ module FunCi
       end
 
       # The job's worktree, held through its lock as a Pipeline::Slot, or nil
-      # while another process holds it.
+      # while another process holds it. The taker stamps the lock, so its
+      # last change says when the job last ran.
       def take(name)
-        FileUtils.mkdir_p(@root)
         path = File.join(@root, name)
-        lock = File.new("#{path}.lock", File::RDWR | File::CREAT, 0o644)
-        return Pipeline::Slot.new(path, lock, lock.path) if lock.flock(File::LOCK_EX | File::LOCK_NB)
-
-        lock.close
-        nil
+        lock = Pipeline::LockFile.take_if_free("#{path}.lock")
+        lock && Pipeline::Slot.new(path, Pipeline::LockFile.stamped(lock), lock.path)
       end
     end
   end

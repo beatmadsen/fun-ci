@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "fileutils"
+require_relative "lock_file"
 require_relative "worktrees"
 
 module FunCi
@@ -13,8 +14,10 @@ module FunCi
     class WorktreePrune
       class Busy < StandardError; end
 
-      def initialize(worktrees)
+      # open: opens a lock file for prune (LockFile.take_if_free).
+      def initialize(worktrees, open: LockFile::OPEN)
         @worktrees = worktrees
+        @open = open
       end
 
       # How many worktrees it removed. Raises Busy, removing nothing, while a
@@ -34,8 +37,8 @@ module FunCi
       # of the locks it took before raising Busy.
       def take_locks
         slot_paths.each_with_object([]) do |path, locks|
-          locks << File.new("#{path}.lock", File::RDWR | File::CREAT, 0o644)
-          next if locks.last.flock(File::LOCK_EX | File::LOCK_NB)
+          lock = LockFile.take_if_free("#{path}.lock", open: @open)
+          next locks << lock if lock
 
           locks.each(&:close)
           raise Busy, "fun-ci is running something in #{path}"

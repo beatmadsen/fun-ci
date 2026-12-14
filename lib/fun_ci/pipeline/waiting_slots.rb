@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require "fileutils"
+require_relative "lock_file"
 require_relative "slot_lock"
 
 module FunCi
@@ -16,9 +16,7 @@ module FunCi
 
       # The mark of the slot at `slot_path`, held until it is closed.
       def self.mark(slot_path)
-        path = mark_path(slot_path)
-        FileUtils.mkdir_p(File.dirname(path))
-        File.new(path, File::RDWR | File::CREAT, 0o644).tap { |mark| mark.flock(File::LOCK_EX) }
+        LockFile.take(mark_path(slot_path))
       end
 
       # How many slots under `root` a waiting slow suite holds now.

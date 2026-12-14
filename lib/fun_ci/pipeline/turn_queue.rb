@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "fileutils"
+require_relative "lock_file"
 require_relative "slot_lock"
 
 module FunCi
@@ -26,8 +27,10 @@ module FunCi
         nil
       end
 
-      def initialize(dir)
+      # make_dir: makes the queue's folder.
+      def initialize(dir, make_dir: FileUtils.method(:mkdir_p))
         @dir = dir
+        @make_dir = make_dir
       end
 
       # Holds `ticket` in the queue until the block returns.
@@ -47,9 +50,23 @@ module FunCi
 
       private
 
+      # A remover may take the folder away between its making and the ticket's.
       def enter(path)
-        FileUtils.mkdir_p(@dir)
-        locked("#{path}.#{Process.pid}.new").tap { |file| File.rename(file.path, path) }
+        LockFile::TRIES.times do
+          file = ticket(path)
+          return file if file
+        end
+        raise LockFile::Unsteady, "#{@dir} was removed under each of #{LockFile::TRIES} entries"
+      end
+
+      def ticket(path)
+        @make_dir.call(@dir)
+        staged = locked("#{path}.#{Process.pid}.new")
+        File.rename(staged.path, path)
+        staged
+      rescue Errno::ENOENT
+        staged&.close
+        nil
       end
 
       def locked(path) = File.new(path, File::RDWR | File::CREAT, 0o644).tap { |file| file.flock(File::LOCK_EX) }

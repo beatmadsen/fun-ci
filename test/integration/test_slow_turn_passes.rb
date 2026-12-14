@@ -59,11 +59,18 @@ class TestSlowTurnPasses < Minitest::Test
 
   def turn_held? = FunCi::Pipeline::SlotLock.held?(turns.lock_path("main"))
 
+  # A suite waits for newer ones with the turn let go. One that kept it would
+  # wait on its own lock at the next pass, without end, so this fails at once.
+  def refuse_holding_the_turn
+    flunk "waited for newer suites while holding the branch's turn" if turn_held?
+  end
+
   # A wait that leaves each ticket held, keeps their names and takes the next
   # step, failing the test once the steps run out.
   def scripted(steps) = ->(paths) { take_step(steps, paths) }
 
   def take_step(steps, paths)
+    refuse_holding_the_turn
     @log << paths.map { |path| File.basename(path) }
     flunk "a pass past the script, waiting for #{paths}" if steps.empty?
     steps.shift.call
@@ -73,6 +80,7 @@ class TestSlowTurnPasses < Minitest::Test
   # once it has been asked more often than SlowTurns allows.
   def queueing_another
     lambda do |_paths|
+      refuse_holding_the_turn
       flunk "waited past #{ROUNDS} rounds" if @log.size >= ROUNDS
       @log << hold_ticket(TICKET.new(place: 6 + @log.size, id: 1))
     end

@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "digest"
-require "fileutils"
+require_relative "lock_file"
 require_relative "turn_queue"
 
 module FunCi
@@ -30,10 +30,10 @@ module FunCi
       def take(branch, ticket)
         queue = TurnQueue.new(queue_dir(branch))
         queue.holding(ticket) do
-          File.open(lock_path(branch), File::RDWR | File::CREAT, 0o644) do |lock|
-            in_order(queue, ticket, lock)
-            yield
-          end
+          turn = in_order(queue, ticket, lock_path(branch))
+          yield
+        ensure
+          turn&.close
         end
       end
 
@@ -46,23 +46,25 @@ module FunCi
       # newer one may have come meanwhile. A wait ends only once its ticket's
       # holder let go, so each ticket is waited for once: one that still seems
       # held is no live suite's, and the passes end with the tickets seen.
-      def in_order(queue, ticket, lock)
+      # Returns the turn's lock, held.
+      def in_order(queue, ticket, path)
         waited = Set.new
         ROUNDS.times do
           waited.merge(let_go(queue.newer_than(ticket) - waited))
-          return if turn_taken?(queue, ticket, lock, waited)
+          turn = turn_taken(queue, ticket, path, waited)
+          return turn if turn
         end
-        lock.flock(File::LOCK_EX)
+        LockFile.take(path)
       end
 
-      # Takes the turn, and whether no suite newer than those `waited` for
-      # came meanwhile; lets the turn go again if one did.
-      def turn_taken?(queue, ticket, lock, waited)
-        lock.flock(File::LOCK_EX)
-        return true if (queue.newer_than(ticket) - waited).empty?
+      # Takes the turn, held, when no suite newer than those `waited` for came
+      # meanwhile; lets it go again, giving nil, if one did.
+      def turn_taken(queue, ticket, path, waited)
+        lock = LockFile.take(path)
+        return lock if (queue.newer_than(ticket) - waited).empty?
 
-        lock.flock(File::LOCK_UN)
-        false
+        lock.close
+        nil
       end
 
       def let_go(tickets) = tickets.tap { @wait.call(tickets) }

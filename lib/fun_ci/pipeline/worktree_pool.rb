@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require "fileutils"
+require_relative "lock_file"
 require_relative "slot"
 require_relative "worktrees"
 require_relative "waiting_slots"
@@ -54,32 +54,21 @@ module FunCi
 
       def free_slot
         root = @worktrees.root
-        FileUtils.mkdir_p(root)
         working = @size + WaitingSlots.count(root)
         working.times.lazy.filter_map { |index| try_lock(File.join(root, "slot-#{index}")) }.first
       end
 
       # The lock stays open for as long as the slot is held, so no block.
       def try_lock(path)
-        lock = File.new("#{path}.lock", File::RDWR | File::CREAT, 0o644)
-        return taken(path, lock) if lock.flock(File::LOCK_EX | File::LOCK_NB)
-
-        lock.close
-        nil
+        lock = LockFile.take_if_free("#{path}.lock")
+        lock && taken(path, lock)
       end
 
       # Each taker stamps the lock, so its last change is when the slot was last taken.
       def taken(path, lock)
         idle = WorktreePool.idle?(lock.mtime, now: Time.now)
-        slot = Slot.new(path, stamped(lock), lock.path)
+        slot = Slot.new(path, LockFile.stamped(lock), lock.path)
         idle ? slot.as_cold : slot
-      end
-
-      def stamped(lock)
-        lock.truncate(0)
-        lock.write(Process.pid.to_s)
-        lock.flush
-        lock
       end
     end
   end
