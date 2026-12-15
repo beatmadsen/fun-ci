@@ -42,6 +42,16 @@ class TestLeftoverGit < Minitest::Test
     assert_equal ["browser"], git.branch_jobs(repository)
   end
 
+  # A removal the daily cleanup's watchdog cut short leaves git's entry for a
+  # slot whose folder is gone (acceptance-tests.md, AT-14.19).
+  def test_should_drop_git_s_entry_for_a_slot_whose_folder_is_gone
+    FileUtils.rm_rf(@slot)
+    git.remove_worktree(repository, @slot)
+
+    listed = @repo.git("worktree", "list", "--porcelain").scan(/^worktree (.+)$/).flatten
+    assert_equal [File.realpath(@repo.dir), File.realpath(@review)], listed
+  end
+
   private
 
   def git = FunCi::Leftovers::Git.new(@state)

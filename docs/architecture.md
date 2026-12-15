@@ -756,19 +756,28 @@ files.
   of the day: the process of `fun-ci trigger --background` (the post-commit
   hook's, and `wait`'s), after its foreground stages and once its trigger has
   closed (`PipelineForker.run_in_child`). It starts
-  `fun-ci prune --leftovers --daily` at the jobs' priority
-  (`Pipeline::Priorities`), in a process group of its own with its output
-  thrown away, and doesn't wait for it. By then the push has its verdict and
-  the trigger command has returned. The command claims the day in one UPDATE
-  of the single row in `leftover_sweeps`, as a trunk fetch claims its
-  interval, starts no removal after 60 s, leaves the free pages, and keeps its
-  count and any error in that row, which the dry run shows. The migration
-  stamps the row with its own time, so a new or upgraded state is first
-  cleaned a day later, and no test's fresh database starts one. *Rejected:*
-  `Retention.apply`, which is on the trigger's path, works per project and
-  can't reach a gone repository; the console's start, which would clean up
-  only for people who open the console; and the foreground `fun-ci trigger`,
-  which a person or CI waits on.
+  `fun-ci prune --leftovers --daily` in a process group of its own with its
+  output thrown away, and the trigger doesn't wait for it: by then the push
+  has its verdict and the trigger command has returned. The background run's
+  own process waits, and kills the cleanup's group after five minutes, so a
+  git command stuck on a disk that stopped answering leaves nothing behind.
+  A process that holds the database's write lock runs at fun-ci's own
+  priority, never the jobs' (`Pipeline::Priorities`), on every platform:
+  every other connection waits for that lock at most 5 s before a write is
+  dropped. The cleanup holds it for each batch it deletes. Timing each
+  transaction of `GoneCheckouts` and `OldRuns` on a copy of a real database
+  gave 0.27 s at most on an idle Mac, 0.59 s under `taskpolicy -c utility`
+  beside a gate, and 14 s under `nice -n 19` on Linux with every core busy.
+  The command claims the day in one UPDATE of the single row in
+  `leftover_sweeps`, as a trunk fetch claims its interval, starts no removal
+  after 60 s, leaves the free pages, and keeps its count and any error in
+  that row, which the dry run shows. The migration stamps the row with its
+  own time, so a new or upgraded state is first cleaned a day later, and no
+  test's fresh database starts one. *Rejected:* `Retention.apply`, which is
+  on the trigger's path, works per project and can't reach a gone
+  repository; the console's start, which would clean up only for people who
+  open the console; and the foreground `fun-ci trigger`, which a person or CI
+  waits on.
 - **A checkout keeps its newest 1,000 runs, and loses them all once gone.**
   `OldRuns` keeps each checkout's newest 1,000 runs and the newest run of each
   of the 20 branches its board can show, and deletes older final runs only as

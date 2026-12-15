@@ -3,6 +3,7 @@
 require "sqlite3"
 require_relative "stage_job"
 require_relative "hidden_row_tables"
+require_relative "leftover_sweeps"
 
 module FunCi
   module Persistence
@@ -80,7 +81,7 @@ module FunCi
                        %w[job_runs repository TEXT]].freeze
 
       TABLES = [PIPELINE_RUNS_TABLE, STAGE_JOBS_TABLE, TRUNK_CHECKS_TABLE, TRUNK_FETCHES_TABLE, JOB_RUNS_TABLE,
-                *HiddenRowTables::ALL].freeze
+                *HiddenRowTables::ALL, LeftoverSweeps::TABLE].freeze
 
       # Where a commit arrived on its branch, which the board and the canceller
       # look up for every run they read (Persistence::Arrival); runs are never
@@ -92,14 +93,16 @@ module FunCi
         with_setup_lock(db.filename("main")) do
           TABLES.each { |table| db.execute(table) }
           ADDED_COLUMNS.each { |table, column, type| add_column_if_missing(db, table, column, type) }
-          db.execute(ARRIVAL_INDEX)
-          db.execute(NAME_DETACHED)
+          AFTER_TABLES.each { |statement| db.execute(statement) }
           number_failures_kept_unnumbered(db)
         end
       end
 
       # Runs started on a detached HEAD before 2.0.1 were kept with no branch name.
       NAME_DETACHED = "UPDATE pipeline_runs SET branch = 'detached' WHERE branch = ''"
+
+      # Run in this order once the tables have their columns.
+      AFTER_TABLES = [ARRIVAL_INDEX, NAME_DETACHED, LeftoverSweeps::SEED].freeze
 
       # In 2.4.0 and earlier, a slow stage whose process died was kept failed
       # with no finish order, which a verdict needs to tell which failure came

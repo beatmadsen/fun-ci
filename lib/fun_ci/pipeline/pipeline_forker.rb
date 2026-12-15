@@ -7,17 +7,20 @@ require_relative "../setup/project_config"
 require_relative "../trunk/first_fetch"
 require_relative "../jobs/due_jobs"
 require_relative "../jobs/job_fork"
+require_relative "../leftovers/cleanup_wording"
+require_relative "../leftovers/daily_start"
 
 module FunCi
   module Pipeline
     class PipelineForker
       # A run started, what to say before the project's first fetch of its
-      # trunk, if this is it, and why the daily and weekly jobs didn't start,
-      # if they didn't.
-      Forked = Data.define(:notice, :jobs)
+      # trunk, if this is it, why the daily and weekly jobs didn't start, if
+      # they didn't, and the warning of a daily cleanup that went wrong, when
+      # this run is to start the next.
+      Forked = Data.define(:notice, :jobs, :cleanup)
 
       class Forked
-        def initialize(notice:, jobs: nil) = super
+        def initialize(notice:, jobs: nil, cleanup: nil) = super
       end
 
       # Answers a Forked, or false in a project not set up for fun-ci. What the
@@ -30,10 +33,10 @@ module FunCi
       def self.fork_pipeline(commit_hash:, branch:, db_path:, jobs: method(:start_due_jobs))
         return false unless Setup::ProjectConfig.new(Dir.pwd).validate.empty?
 
-        notice = first_fetch(db_path)
+        said = before_fork(db_path)
         commit = Commit.new(sha: Seams.full_sha(commit_hash) || commit_hash, branch: branch)
         Process.detach(fork { run_in_child(commit_hash: commit.sha, branch: branch, db_path: db_path) })
-        Forked.new(notice: notice, jobs: trouble { jobs.call(commit, db_path) })
+        Forked.new(**said, jobs: trouble { jobs.call(commit, db_path) })
       end
 
       # What went wrong starting the jobs, or nil.
@@ -44,10 +47,12 @@ module FunCi
         "fun-ci: the daily and weekly jobs didn't start: #{e.message}"
       end
 
-      # The connection closes before the fork, which must not inherit it.
-      def self.first_fetch(db_path)
+      # The first fetch's notice and the daily cleanup's warning. The
+      # connection closes before the fork, which must not inherit it.
+      def self.before_fork(db_path)
         db = Persistence::Database.connection(db_path)
-        Trunk::FirstFetch.notice(Dir.pwd, db)
+        cleanup = Leftovers::CleanupWording.warning(Persistence::LeftoverSweeps.new(db), Time.now)
+        { notice: Trunk::FirstFetch.notice(Dir.pwd, db), cleanup: cleanup }
       ensure
         db&.close
       end
@@ -68,7 +73,9 @@ module FunCi
 
       # Trigger requires this file, through TriggerCommand, so it is loaded
       # here, where it is used, rather than above. The run leads a session of
-      # its own, so that ending the shell that committed doesn't end it.
+      # its own, so that ending the shell that committed doesn't end it. The
+      # daily cleanup, when due, starts once the foreground stages are done
+      # and the slot is free (acceptance-tests.md, AT-14.19).
       def self.run_in_child(commit_hash:, branch:, db_path:)
         Process.setsid
         require_relative "trigger"
@@ -76,6 +83,7 @@ module FunCi
         trigger = trigger(commit_hash, branch, recorder)
         trigger.run
         trigger.close
+        Leftovers::DailyStart.new(db_path).call
       end
 
       # The slow suite forks from here as it does in the foreground, so the
@@ -84,7 +92,7 @@ module FunCi
         Trigger.new(project: Dir.pwd, commit: Commit.new(sha: commit_hash, branch: branch),
                     io: Io.new(stdout: File.open(File::NULL, "w")), seams: Seams.new(recorder: recorder))
       end
-      private_class_method :trigger, :first_fetch, :due_jobs, :trouble
+      private_class_method :trigger, :before_fork, :due_jobs, :trouble
     end
   end
 end

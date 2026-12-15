@@ -45,6 +45,7 @@ module FunCi
         --stack NAME   (init) Write the scripts for this stack, such as go, instead of the one detected
         --leftovers    (prune) Remove every leftover of fun-ci's on this machine, instead of this project's entries
         --dry-run      (prune) List what would be removed, with sizes, and change nothing
+        --daily        (prune) With --leftovers: remove them only if no cleanup has run within the day, printing nothing
         --need LEVEL   (status, wait, why) What must pass: build, fast (default) or all
         --within TIME  (wait) Give up undecided after 30, 30s or 5m
         --follow-branch  (wait) Move on to the newer commit that superseded the run

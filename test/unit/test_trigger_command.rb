@@ -112,6 +112,13 @@ class TestTriggerCommand < Minitest::Test
     assert_equal "fun-ci: the daily and weekly jobs didn't start: database is locked\n", @stderr.string
   end
 
+  def test_should_warn_of_the_last_daily_cleanup_where_the_commit_shows_errors
+    @forker = ->(**) { FORKED.with(cleanup: "fun-ci: the last daily cleanup kept 1 error: denied") }
+    run_command(["--background", "3f9c2ab0c4d1e2f3", "main"])
+
+    assert_equal "fun-ci: the last daily cleanup kept 1 error: denied\n", @stderr.string
+  end
+
   def test_should_say_nothing_when_the_forker_started_no_run
     @forker = ->(**) { false }
     run_command(["--background", "3f9c2ab0c4d1e2f3", "main"])

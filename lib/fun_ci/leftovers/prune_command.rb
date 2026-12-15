@@ -2,6 +2,8 @@
 
 require_relative "prune_options"
 require_relative "catalogue"
+require_relative "cleanup_wording"
+require_relative "daily_command"
 require_relative "listing"
 require_relative "own_entries"
 require_relative "sweep"
@@ -15,8 +17,9 @@ module FunCi
   module Leftovers
     # `fun-ci prune`: with no options, fun-ci's entries for this project
     # removed (AT-14.20); with --leftovers, the machine's leftovers removed
-    # (acceptance-tests.md, AT-14.9); with --dry-run, either listed, with
-    # nothing written (AT-14.4). Answers the exit code.
+    # (acceptance-tests.md, AT-14.9), and with --daily too, removed once a day
+    # at most (AT-14.19); with --dry-run, either listed, with nothing written
+    # (AT-14.4). Answers the exit code.
     class PruneCommand
       # Raised when the database can't be opened and set up.
       class Unopened < StandardError; end
@@ -30,9 +33,7 @@ module FunCi
 
       def run(args)
         options = PruneOptions.parse(args)
-        return project_entries(options) unless options.leftovers
-
-        options.dry_run ? dry_run : leftovers_removed
+        options.leftovers ? leftovers(options) : project_entries(options)
       rescue PruneOptions::Invalid => e
         failed(e, 64)
       rescue Unopened => e
@@ -41,10 +42,19 @@ module FunCi
 
       private
 
+      def leftovers(options)
+        return dry_run if options.dry_run
+
+        options.daily ? migrated { |db| DailyCommand.new(@state_dir, db).run } : migrated { |db| sweep(db) }
+        0
+      end
+
+      # Ends with the last daily cleanup, read from a database that has its table.
       def dry_run
         db = Persistence::ReadOnlyDatabase.open(database_path)
         finding = Catalogue.finding(machine(db))
         @io.stdout.puts Listing.new(@state_dir, finding, OwnEntries.new(@state_dir).worktrees).lines
+        @io.stdout.puts CleanupWording.line(db && Persistence::LeftoverSweeps.new(db).last)
         0
       ensure
         db&.close
@@ -52,11 +62,10 @@ module FunCi
 
       # The database opened and migrated, as other commands do: nothing is
       # removed on the word of the dry run's snapshot.
-      def leftovers_removed
+      def migrated
         db = opening { connected }
         opening { Persistence::Database.migrate!(db) }
-        sweep(db)
-        0
+        yield db
       ensure
         db&.close
       end

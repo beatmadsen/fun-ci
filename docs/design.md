@@ -60,8 +60,10 @@ strand the developer: when fun-ci or its setup is missing, the commit or push
 goes ahead without CI and says so.
 
 **Local.** Everything runs on the developer's machine. fun-ci records outcomes
-in SQLite and keeps no build artefacts. Of what a stage prints it keeps only
-the end of a failed stage's output, so whoever reads the failure can see why.
+in SQLite, and of what a stage prints it keeps only a failed stage's output, so
+whoever reads the failure can see why. Its worktrees keep their ignored build
+caches from one run to the next, and it [cleans up](#cleaning-up) what nothing
+will use again.
 
 ## The pipeline
 
@@ -77,6 +79,10 @@ runs the whole pipeline in the background so a commit is never held up. The
 `pre-push` hook waits for the fast verdict of each commit the push sends and
 stops the push if lint, build or fast failed; a commit whose run has already
 finished goes through at once.
+
+A stage's processes end with it: whatever its script started that still runs
+when the stage ends is stopped too. A process that has started a session of
+its own by then, as a daemon does, stays.
 
 Each run happens in a git worktree of its own, checked out at the commit it
 tests, so the developer keeps editing while it runs. A newer commit on the same
@@ -215,9 +221,12 @@ status, no streak and no exit code; it has its own section in the console.
   starts, it is neither due nor started twice, and it can be cancelled.
   A job is due when it has never run, when its latest run was cancelled, or
   when its latest run started at least a day ago (daily) or a week ago
-  (weekly). A project nobody commits to runs no jobs, which is the point: a
-  project you work on gets its checks, and one you left alone isn't tested
-  every day for nothing.
+  (weekly). That is its latest run in any checkout of the repository, so a
+  job runs once a period per repository, whichever checkout commits, and a
+  new worktree, such as an agent's, doesn't run every job again. A
+  repository nobody commits to runs no jobs, which is the point: a project
+  you work on gets its checks, and one you left alone isn't tested every day
+  for nothing.
 - A job gives way to the stages. It has a day and a stage has seconds, so a
   job never needs a core a stage wants: on macOS it runs under the utility
   QoS clamp (`taskpolicy -c utility`), which lets it use every idle core and
@@ -248,6 +257,41 @@ status, no streak and no exit code; it has its own section in the console.
   --job NAME` cancels one. A job's name is letters,
   digits, `.`, `_` and `-`, so the commands that name it can be pasted. None of them waits for a job or changes a verdict: a
   job can take a day, and `wait` is for the commit just made.
+
+## Cleaning up
+
+fun-ci cleans up after itself, so its state folder doesn't grow with every
+run, and the worktrees and records of a repository you deleted don't stay for
+good.
+
+- Once a day, a background run starts the cleanup, once the stages a push
+  waits for are done. It runs at fun-ci's own priority, starts removing
+  things for at most a minute and is stopped after five; whatever it didn't
+  reach waits for the next day. The first cleanup comes a day after fun-ci's
+  state is set up, by a first install or an upgrade.
+- It removes only fun-ci's own entries. In your repositories those are
+  fun-ci's worktrees, removed through git, so git forgets them too, and the
+  `.git/fun-ci/` folder fun-ci kept before 2.4. It never removes an entry a
+  run or a job holds, nor one used recently; [State and its
+  lifetimes](architecture.md#state-and-its-lifetimes) gives each kind and how
+  long it waits. A worktree a project still uses as a cache stays.
+- How the last cleanup went is the last line of
+  `fun-ci prune --leftovers --dry-run`: `Last daily cleanup: 2026-12-14 09:12,
+  removed 3.0M`, its errors after that, `claimed ..., not finished`, or `none
+  yet`. When the last one kept an error or didn't finish, the background
+  trigger that finds the next one due says so in one line on stderr, so at
+  most once a day.
+
+You can clean up by hand too:
+
+- `fun-ci prune --leftovers --dry-run` lists every leftover on the machine
+  with its size and why it is one, and changes nothing. `fun-ci prune
+  --leftovers` removes them now, from any directory, and once a quarter of
+  the database file is free and nothing runs, gives that space back, which
+  the daily cleanup never does.
+- `fun-ci prune`, in a project, removes that project's worktrees and fun-ci's
+  other entries for it, caches included, and refuses while a run or a job
+  holds one of its locks; `--dry-run` lists them.
 
 ## A run's states
 
@@ -545,6 +589,7 @@ digging into internals: the cause obvious, the next step clear.
 | The trunk can't be fetched | The check goes ahead against the trunk fun-ci has, marked STALE with the fetch's error | the pipeline's own |
 | The database is busy | fun-ci waits for it, for up to 5 seconds; if it stays busy, the stages run on unrecorded and fun-ci says once to trigger again | the pipeline's own |
 | The database can't be written (a full disk, a read-only file) | The stages run on unrecorded, and fun-ci says once where the database is and to check the disk | the pipeline's own |
+| The last daily cleanup kept an error or didn't finish | The background trigger that finds the next one due says `fun-ci: the last daily cleanup kept 1 error: ...`, or `..., claimed <when>, didn't finish`, on stderr; the run goes ahead | 0 |
 
 The slow suite runs in the background, so its failures and timeouts show on
 the console and to an agent that asks (`status`, `wait --need all`, `events`),

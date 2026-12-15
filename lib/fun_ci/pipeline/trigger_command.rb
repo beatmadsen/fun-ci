@@ -61,11 +61,12 @@ module FunCi
       end
 
       # The config's mistakes and the first fetch's notice, and on stderr, why
-      # the jobs didn't start; the run itself prints nowhere.
+      # the jobs didn't start and how the last daily cleanup went wrong; the
+      # run itself prints nowhere.
       def say(forked)
         Setup::ProjectConfig.new(@project).settings_errors.each { |e| @io.stdout.puts "fun-ci: #{e}" }
         @io.stdout.puts(forked.notice) if forked.notice
-        @io.stderr.puts(forked.jobs) if forked.jobs
+        [forked.jobs, forked.cleanup].compact.each { |trouble| @io.stderr.puts(trouble) }
       end
 
       def say_how_to_wait(sha)

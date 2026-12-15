@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "rbconfig"
+require_relative "../executable"
 require_relative "../pipeline/run_canceller"
 require_relative "../setup/project_config"
 
@@ -11,10 +12,8 @@ module FunCi
     # with `fun-ci trigger --background` in a process of its own, rather than
     # as a fork of the waiting process and its open database connection.
     class LivePipeline
-      FUN_CI = File.expand_path("../../../exe/fun-ci", __dir__)
-
       # command: what runs fun-ci, the gem's own executable by default.
-      def initialize(project_dir, command: [RbConfig.ruby, FUN_CI])
+      def initialize(project_dir, command: [RbConfig.ruby, EXE])
         @project_dir = project_dir
         @command = command
       end

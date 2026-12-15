@@ -23,6 +23,18 @@ class TestPruneOptions < Minitest::Test
     assert_equal parsed(leftovers: false, dry_run: true), parse("--dry-run")
   end
 
+  def test_should_take_leftovers_daily
+    assert_equal parsed(leftovers: true, dry_run: false, daily: true), parse("--leftovers", "--daily")
+  end
+
+  def test_should_refuse_daily_without_leftovers
+    assert_raises(FunCi::Leftovers::PruneOptions::Invalid) { parse("--daily") }
+  end
+
+  def test_should_refuse_daily_with_a_dry_run
+    assert_raises(FunCi::Leftovers::PruneOptions::Invalid) { parse("--leftovers", "--daily", "--dry-run") }
+  end
+
   def test_should_refuse_an_option_it_does_not_know
     assert_raises(FunCi::Leftovers::PruneOptions::Invalid) { parse("--leftovers", "--dry-run", "--all") }
   end
@@ -39,5 +51,5 @@ class TestPruneOptions < Minitest::Test
   private
 
   def parse(*args) = FunCi::Leftovers::PruneOptions.parse(args)
-  def parsed(**values) = FunCi::Leftovers::PruneOptions::Parsed.new(**values)
+  def parsed(daily: false, **values) = FunCi::Leftovers::PruneOptions::Parsed.new(daily: daily, **values)
 end

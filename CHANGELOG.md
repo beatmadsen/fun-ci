@@ -48,6 +48,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `fun-ci prune --leftovers` removes fun-ci's own entries from the `fun-ci/`
   folder that fun-ci before 2.4 kept in a repository's git directory, and the
   folder once it is empty. The dry run lists it by its full path.
+- Once a day, a background run cleans up fun-ci's leftovers on its own, after
+  its stages: `fun-ci prune --leftovers --daily`, which starts no removal after
+  a minute and is stopped after five. The first comes a day after the state is
+  set up. `fun-ci prune --leftovers --dry-run` ends with
+  the last one (`Last daily cleanup: 2026-12-14 09:12, removed 3.0M`), and a
+  background trigger warns on stderr when the last one kept an error or didn't
+  finish.
 
 ### Changed
 - `fun-ci prune` removes fun-ci's other entries in the project as well as its

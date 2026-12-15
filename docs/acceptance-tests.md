@@ -1470,8 +1470,8 @@ goes
 **Given** a day since the last cleanup was claimed
 **When** a background run (`fun-ci trigger --background`) has run its
 foreground stages
-**Then** it starts `fun-ci prune --leftovers --daily` at the jobs' priority
-(13.27), in a process group of its own, and doesn't wait for it
+**Then** it starts `fun-ci prune --leftovers --daily` at fun-ci's own
+priority, in a process group of its own, and the trigger doesn't wait for it
 **And** the cleanup claims the day once for the machine, starts no removal
 after 60 s, leaves the database's free pages, and keeps the count of its
 removals and any error, which the dry run shows

@@ -38,6 +38,10 @@ module FunCi
         Kinds::FreePages
       ].freeze
 
+      # The kinds the daily cleanup takes: not the free pages, since a VACUUM
+      # holds the database for its whole length, and SQLite reuses free pages.
+      DAILY = (KINDS - [Kinds::FreePages]).freeze
+
       # The leftovers every kind lists, and the failure of each kind whose
       # listing raised.
       def self.finding(machine, kinds: KINDS)
