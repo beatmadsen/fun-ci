@@ -106,6 +106,7 @@ module FunCi
       def alive?(run, table)
         case run.liveness
         in Persistence::SlotLiveness(lock:) then @slot_held.call(lock)
+        in Persistence::SlotPassedOn then false
         in Persistence::TriggerLiveness => trigger then DeadTriggers.own?(trigger, table.call, @clock.call)
         in Persistence::TakenAlive then true
         end

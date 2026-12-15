@@ -66,13 +66,17 @@ module FunCi
       # The check is recorded by the recorder the run holds once its stages are
       # done, and before the run says its foreground is: until then, a reader
       # takes a check not yet recorded to be still going.
-      def checking_the_trunk
+      def checking_the_trunk(&)
         trunk = TrunkRun.start(@seams.trunk || Trunk::Checker.for(@project), @commit.sha, recorder)
         @io.stdout.puts(trunk.notice) if trunk.notice
-        yield.tap do
-          trunk.finish(recorder)
-          recorder.foreground_done
-        end
+        finishing(trunk, &).tap { recorder.foreground_done }
+      end
+
+      # The check is recorded, and its fetch released, however the stages end.
+      def finishing(trunk)
+        yield
+      ensure
+        trunk.finish(recorder)
       end
 
       def handle_config_errors(config)

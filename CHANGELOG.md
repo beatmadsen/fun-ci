@@ -97,6 +97,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   cancelled, and nothing is signalled unless `ps` shows the id still held by a
   process that started before the run was recorded. Before, a newer commit
   could kill whichever process had been given that id since.
+- A run no longer names a process once that process is done, so cancelling it
+  later signals no process id the system may have handed out again. A failed
+  stage's or job's process group is forgotten as the command ends, before its
+  evidence is collected. The forked slow suite's process is forgotten once its
+  stage's end is recorded. The trunk fetch's process is kept unreaped, which
+  keeps its id, until the run has forgotten it.
+- Cancelling a run whose worktree slot a later run took no longer signals the
+  run's processes: only the run that took the slot last can hold it. Before,
+  the slot's lock being held made every run that had recorded it look alive.
+- The check against the trunk is recorded, and its fetch's process reaped,
+  even when running a stage raises.
+- A command whose process id fun-ci failed to record no longer waits to run
+  until the trigger exits: it is turned away and reaped at once.
 
 ## [2.5.0] - 2026-11-11
 

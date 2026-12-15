@@ -81,6 +81,30 @@ class TestDbRecorderTrunk < Minitest::Test
     assert_includes FunCi::Persistence::ActiveRuns.with_id(@db, recorder.pipeline_run_id).first.stage_groups, 4242
   end
 
+  def test_should_forget_the_fetch_s_process_group_once_it_has_ended
+    recorder = recorder_of_run
+    recorder.trunk_fetch_process(4242)
+    recorder.forget_trunk_fetch { nil }
+
+    assert_empty FunCi::Persistence::ActiveRuns.with_id(@db, recorder.pipeline_run_id).first.stage_groups
+  end
+
+  def test_should_go_on_once_it_forgot_the_fetch_s_process_group
+    recorder = recorder_of_run
+    recorder.trunk_fetch_process(4242)
+
+    assert_equal(:released, recorder.forget_trunk_fetch { :released })
+  end
+
+  # Its leader is then left unreaped, so the id it names stays the fetch's.
+  def test_should_not_go_on_while_the_database_refuses_to_forget_the_group
+    recorder = recorder_of_run
+    recorder.trunk_fetch_process(4242)
+    @db.execute("PRAGMA query_only = ON")
+
+    assert_nil(recorder.forget_trunk_fetch { :released })
+  end
+
   def test_should_record_a_check_without_a_tip
     run_id = FunCi::Persistence::DbRecorder.new(@db).create_run(commit_hash: "abc1234", branch: "main",
                                                                 project_path: "/project")

@@ -27,6 +27,7 @@ class FakeTrunk
   def start(sha, _fetches) = sha
   def notice(_pending) = @notice
   def finish(sha) = RESULT.new(check: trunk_check(sha, @merge, seen_at: @seen_at), fetched: nil)
+  def release(_sha) = nil
 
   def recheck(heads, tip)
     heads.reject { |_, sha| sha == tip.sha }.keys.map { |commit| FunCi::Trunk::Check.new(commit: commit, tip: tip, merge: @merge) }

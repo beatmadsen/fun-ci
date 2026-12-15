@@ -30,6 +30,22 @@ module FunCi
       ensure
         @opener.close
       end
+
+      # Tells the caller the child's pid (told), then lets the child through.
+      # A caller that fails to take it turns the child away, and the child,
+      # exiting 125 without running its command, is reaped: nothing recorded
+      # its pid.
+      def pass(pid, told)
+        told.call(pid)
+        open
+      rescue StandardError
+        shut
+        Process.wait(pid)
+        raise
+      end
+
+      # Closes the caller's end: a child waiting at the gate exits 125.
+      def shut = @opener.close
     end
   end
 end

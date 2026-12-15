@@ -13,6 +13,7 @@ class CheckAcrossTheFork
   def start(sha, _fetches) = sha
   def notice(_pending) = nil
   def recheck(_heads, _tip) = []
+  def release(_sha) = nil
 
   def finish(sha)
     @fast_started.pop(timeout: 30) || raise("the fast suite never started")

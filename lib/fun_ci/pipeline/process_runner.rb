@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
-require_relative "gate"
-require_relative "git_environment"
+require_relative "gated_spawn"
 require_relative "output_window"
 require_relative "group_end"
 require_relative "leader"
@@ -29,19 +28,27 @@ module FunCi
       # with its pid when it runs over budget, before it is killed, the
       # open files it holds as long as it runs, such as a lock, and what it
       # is run under (a Priorities prefix, "" for fun-ci's own priority), how
-      # long its output may drain once it is killed, and what ends what is
-      # left of its process group (GroupEnd).
-      Launch = Data.define(:chdir, :env, :output, :before_kill, :held, :priority, :drain, :group_end)
+      # long its output may drain once it is killed, what ends what is left
+      # of its process group (GroupEnd), and the write end of a pipe its
+      # shell text says something on, at SAID, or nil.
+      Launch = Data.define(:chdir, :env, :output, :before_kill, :held, :priority, :drain, :group_end, :said)
 
       class Launch
         def initialize(**given)
           super(chdir: Dir.pwd, env: {}, output: OutputWindow.in_memory, before_kill: nil, held: [], priority: "",
-                drain: DRAIN_SECONDS, group_end: GroupEnd.new, **given)
+                drain: DRAIN_SECONDS, group_end: GroupEnd.new, said: nil, **given)
         end
       end
 
       # Where the first file a command holds is open in it: past the gate's 9.
       FIRST_HELD = 10
+      # Where a command's shell text names a pipe of its own (Launch#said):
+      # one digit, since dash, /bin/sh on Debian and Ubuntu, takes no other
+      # in a redirection, and not the gate's 9. Nothing else is handed it.
+      SAID = 8
+
+      # Every descriptor the command is handed besides its output and the gate.
+      def self.descriptors(launch) = held_descriptors(launch.held).merge({ SAID => launch.said }.compact)
 
       # { descriptor in the command => file } for the files it holds. Not their
       # own descriptors, which in a process with few files open may be the gate's.
@@ -58,7 +65,10 @@ module FunCi
       # Starts the command and yields its pid before letting it run.
       def start_process(cmd, launch = Launch.new, &)
         reader, writer = IO.pipe
-        Started.new(leader: Leader.new(start(cmd, writer, launch, &)), reader: reader)
+        Started.new(leader: Leader.new(GatedSpawn.start(cmd, writer, launch, &)), reader: reader)
+      rescue StandardError
+        reader&.close
+        raise
       end
 
       # [what it printed, its status (nil when killed), whether it ran over budget].
@@ -77,22 +87,6 @@ module FunCi
       end
 
       private
-
-      def start(cmd, writer, launch)
-        gate = Gate.create
-        pid = spawn_gated(cmd, writer, gate, launch)
-        [writer, gate.child_end].each(&:close)
-        yield pid if block_given?
-        gate.open
-        pid
-      end
-
-      def spawn_gated(cmd, writer, gate, launch)
-        Process.spawn(GitEnvironment::CLEAN.merge(launch.env), format(GATED, "#{launch.priority}#{cmd}"),
-                      out: writer, err: writer, 9 => gate.child_end, pgroup: true, chdir: launch.chdir, **held(launch))
-      end
-
-      def held(launch) = ProcessRunner.held_descriptors(launch.held)
 
       # Its leader's status, once what it printed has been read, or nil once
       # it was claimed for an overrun.

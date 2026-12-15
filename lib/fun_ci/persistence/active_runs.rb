@@ -16,12 +16,19 @@ module FunCi
     # A run that holds a worktree slot, or a job's run, lives while somebody holds this lock.
     SlotLiveness = Data.define(:lock)
 
+    # A run whose slot a later run took: the pool hands a slot out only once
+    # its lock is free, so nothing of this run holds it, and it is dead.
+    SlotPassedOn = Data.define
+
     # A run waiting for a slot lives while its trigger's pid is still its
     # trigger's: a process that started by the time the run was recorded.
     TriggerLiveness = Data.define(:trigger_pid, :created_at)
 
-    # A run in place (no slot) whose foreground is done: nothing recorded tells
-    # whether its forked slow suite still runs, so it is taken to.
+    # A run in place (no slot) whose foreground is done: what it names is its
+    # forked slow suite and that stage's group, until the stage's end is
+    # recorded (PipelineRun.fork_ended, StageEnd). Nothing recorded says when
+    # the fork started, so it is taken to live; one that died before its
+    # end was recorded is the check of dead slow suites' to find.
     TakenAlive = Data.define
 
     # A branch of one project. Every project records its runs in the same
@@ -54,7 +61,11 @@ module FunCi
                      "AND stage = 'slow' AND status = 'running'"
       STALE = "project_path = ? AND branch = ? AND #{ARRIVED_BEFORE} AND (waited_at IS NULL OR waited_at < ?) " \
               "AND NOT EXISTS (#{SLOW_RUNNING}) AND #{ACTIVE}".freeze
-      RUN_COLUMNS = "id, commit_hash, trigger_pid, pid, slot_lock, fetch_pgid, created_at"
+      # A run that recorded its slot before slot_order existed has none, and
+      # counts as the first to take it, so the lock's holder decides as before.
+      PASSED_ON = "EXISTS (SELECT 1 FROM pipeline_runs AS later WHERE later.slot_lock = pipeline_runs.slot_lock " \
+                  "AND COALESCE(later.slot_order, 0) > COALESCE(pipeline_runs.slot_order, 0))"
+      RUN_COLUMNS = "id, commit_hash, trigger_pid, pid, slot_lock, fetch_pgid, created_at, #{PASSED_ON}".freeze
 
       # The run with this id, when it has not finished; none otherwise.
       def self.with_id(db, id) = where(db, "id = ?", id)
@@ -97,14 +108,15 @@ module FunCi
       private_class_method :where
 
       # The groups are each running stage's, and the trunk fetch's (architecture.md, Checking against the trunk).
-      def self.active_run(db, (id, commit_hash, trigger_pid, pid, slot_lock, fetch_pgid, created_at))
+      def self.active_run(db, (id, commit_hash, trigger_pid, pid, slot_lock, fetch_pgid, created_at, passed_on))
         ActiveRun.new(id: id, commit_hash: commit_hash, processes: [trigger_pid, pid].compact,
                       stage_groups: [*stage_groups(db, id), *fetch_pgid],
-                      liveness: liveness(slot_lock, trigger_pid, created_at))
+                      liveness: liveness(trigger_pid, slot_lock, created_at, passed_on))
       end
       private_class_method :active_run
 
-      def self.liveness(slot_lock, trigger_pid, created_at)
+      def self.liveness(trigger_pid, slot_lock, created_at, passed_on)
+        return SlotPassedOn.new if passed_on == 1
         return SlotLiveness.new(lock: slot_lock) if slot_lock
         return TakenAlive.new unless trigger_pid
 

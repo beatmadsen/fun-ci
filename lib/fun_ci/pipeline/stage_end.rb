@@ -28,10 +28,13 @@ module FunCi
         @collector = collector
       end
 
-      # Answers the outcome recorded: completed, failed or timed_out.
+      # Answers the outcome recorded: completed, failed or timed_out. Its
+      # leader was reaped as it ended (Leader), so from then until the end
+      # is recorded the row names an id that is free once its group is
+      # empty, a gap of milliseconds that no check closes.
       def record(finished)
         result = outcome(finished)
-        keep_evidence(finished) unless result == "completed"
+        ended(finished) unless result == "completed"
         keep_exit(finished.status) if finished.status
         @recorder.end_stage(@job_id, result)
         result
@@ -43,6 +46,14 @@ module FunCi
         return "timed_out" if finished.timed_out
 
         finished.status.success? ? "completed" : "failed"
+      end
+
+      # The stage's process group has ended (ProcessRunner), so its id is
+      # forgotten before the evidence, which takes seconds, is collected: a
+      # cancel meanwhile signals nothing and still records the stage cancelled.
+      def ended(finished)
+        @recorder.stage_process(@job_id, nil)
+        keep_evidence(finished)
       end
 
       # Whatever goes wrong collecting the evidence is kept as a problem, and

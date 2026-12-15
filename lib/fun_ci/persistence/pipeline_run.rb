@@ -37,9 +37,30 @@ module FunCi
         db.execute("UPDATE pipeline_runs SET pid = ? WHERE id = ?", [pid, id])
       end
 
-      # The lock file of the worktree slot the run holds.
+      SLOW_UNFINISHED = "EXISTS (SELECT 1 FROM stage_jobs WHERE pipeline_run_id = pipeline_runs.id " \
+                        "AND stage = 'slow' AND status IN ('scheduled', 'running'))"
+
+      # The forked slow suite's process, while its stage is unfinished: the
+      # parent records it after forking, by which time the fork may be gone.
+      def self.fork_started(db, id, pid)
+        db.execute("UPDATE pipeline_runs SET pid = ? WHERE id = ? AND #{SLOW_UNFINISHED}", [pid, id])
+      end
+
+      def self.forget_fetch(db, id) = db.execute("UPDATE pipeline_runs SET fetch_pgid = NULL WHERE id = ?", [id])
+
+      # Forgets the fork as it exits, once its stage's end is recorded; a
+      # fork that dies before that stays named, for the check of dead slow
+      # suites (RunCanceller#record_dead).
+      def self.fork_ended(db, id)
+        db.execute("UPDATE pipeline_runs SET pid = NULL WHERE id = ? AND NOT #{SLOW_UNFINISHED}", [id])
+      end
+
+      # The lock file of the worktree slot the run holds, numbered after
+      # every slot any run took before, so the runs that recorded one lock
+      # are in the order they took it.
       def self.store_slot_lock(db, id, path)
-        db.execute("UPDATE pipeline_runs SET slot_lock = ? WHERE id = ?", [path, id])
+        db.execute("UPDATE pipeline_runs SET slot_lock = ?, " \
+                   "slot_order = (SELECT COALESCE(MAX(slot_order), 0) + 1 FROM pipeline_runs) WHERE id = ?", [path, id])
       end
 
       # The process running the pipeline itself.

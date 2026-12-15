@@ -18,6 +18,7 @@ module FunCi
       def trunk_checked(_check); end
       def trunk_fetched(_fetched, _tip); end
       def trunk_fetch_process(_pgid); end
+      def forget_trunk_fetch = yield
       def trunk_check_started; end
       def trunk_heads(**) = {}
       def trunk_fetches = TrunkRecording::NoFetches.new

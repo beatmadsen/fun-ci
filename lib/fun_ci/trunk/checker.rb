@@ -37,14 +37,15 @@ module FunCi
       end
 
       # fetches: claims a fetch and knows the last (Persistence::TrunkFetches). Yields a fetch's pid.
-      # Nil when the project checks no trunk.
+      # Nil when the project checks no trunk. Nothing that can raise comes
+      # after the fetch starts, so a fetch begun is always in the Pending.
       def start(sha, fetches, &)
         setting = @config.trunk
         return nil if setting == "none"
 
         ref = Resolver.pick(setting, @git.refs)
-        started = fetch?(ref, fetches) ? @fetch.start(ref, &) : nil
-        Pending.new(sha: sha, ref: ref, started: started, last: fetches.last)
+        last = fetches.last
+        Pending.new(sha: sha, ref: ref, started: fetch?(ref, fetches) ? @fetch.start(ref, &) : nil, last: last)
       end
 
       # What to tell the developer of a project's first fetch, so it never comes as a surprise; else nil.
@@ -60,6 +61,9 @@ module FunCi
         fetched = pending.started && @fetch.finish(pending.started, deadline: FETCH_DEADLINE)
         Result.new(check: against(pending, fetched), fetched: fetched)
       end
+
+      # Reaps the fetch's process once the run records it nowhere (Fetch#release); after #finish.
+      def release(pending) = pending.started && @fetch.release(pending.started)
 
       # heads: { commit => trunk SHA it was last checked against }. Each checked
       # against another SHA is checked against `tip`, which it hasn't met yet.

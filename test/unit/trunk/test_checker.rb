@@ -1,47 +1,12 @@
 # frozen_string_literal: true
 
 require_relative "../../test_helper"
-require "fun_ci/trunk/checker"
+require_relative "../../support/checker_kit"
 
 # A commit checked against the trunk the project names or has, fetched first
 # when it is time to (architecture.md, Checking against the trunk).
 class TestTrunkChecker < Minitest::Test
-  MERGE = FunCi::Trunk::Merge
-  ANSWER = FunCi::Trunk::MergeCheck::Answer
-  NOW = Time.utc(2026, 9, 29, 10)
-  Config = Data.define(:trunk, :trunk_fetch)
-  FETCHED = FunCi::Trunk::Fetched.new(error: nil)
-
-  # A repository whose origin/main is at fff0000 in both refs; the commit is two ahead of it.
-  class FakeGit
-    def refs = FunCi::Trunk::Refs.new(remotes: ["origin"], branches: %w[origin/main develop], heads: {})
-
-    def rev(ref)
-      %w[refs/remotes/origin/main refs/fun-ci/trunk/origin/main refs/heads/develop].include?(ref) && "fff0000"
-    end
-
-    def moved_at(_ref) = NOW
-    def counts(_commit, _trunk) = ANSWER.new(status: 0, out: "2\t0\n", err: "")
-  end
-
-  # Starts a fetch as pid 4242 and finds it fetched.
-  class FakeFetch
-    attr_reader :started
-
-    def start(ref)
-      @started = ref
-      yield 4242
-      :started
-    end
-
-    def finish(_started, deadline:) = deadline && FETCHED
-  end
-
-  # Fetches whose interval allows one or not.
-  Fetches = Data.define(:due, :last) do
-    def initialize(last: nil, **) = super
-    def claim(now:, interval:) = interval && due && now
-  end
+  include CheckerKit
 
   def test_should_find_how_the_commit_would_merge_with_the_trunk
     assert_equal MERGE.clean(ahead: 2, behind: 0), check.check.merge
@@ -144,6 +109,4 @@ class TestTrunkChecker < Minitest::Test
     checker = checker(Config.new(trunk: trunk, trunk_fetch: trunk_fetch), FakeFetch.new)
     checker.finish(checker.start("abc1234", Fetches.new(due: due)) { |_pid| nil })
   end
-
-  def checker(config, fetch) = FunCi::Trunk::Checker.new(FakeGit.new, config, fetch, -> { NOW })
 end

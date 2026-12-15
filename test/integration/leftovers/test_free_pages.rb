@@ -60,6 +60,14 @@ class TestFreePages < Minitest::Test
     assert_empty leftovers
   end
 
+  # The dry run reads a database as fun-ci 2.5 left it, without pipeline_runs.slot_order.
+  def test_should_list_the_database_of_a_fun_ci_before_the_order_of_slot_takes
+    @db.execute("ALTER TABLE pipeline_runs DROP COLUMN slot_order")
+    fill_and_free(keep: 5)
+
+    assert_equal 1, leftovers.size
+  end
+
   def test_should_list_nothing_without_a_database
     assert_empty kind(nil).leftovers
   end

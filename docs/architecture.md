@@ -817,6 +817,21 @@ files.
   left, and one still running then is an overrun. A process that started a
   session of its own is left alone, since that is the deliberate way to keep
   a daemon.
+- **A run names a process only while the id can be that process's.** A
+  cancel signals the ids a run recorded, so each is forgotten as its process
+  ends: a stage's or job's group as the command ends, before the evidence,
+  the forked slow suite once its stage's end is recorded. An id may be handed
+  out again once its process is reaped, so the trunk fetch's shell is left
+  unreaped, a zombie that holds the id, until the run has forgotten its group
+  (`Pipeline::TrunkRun#finish`). Ruby can't read a status without reaping, so
+  the shell says git's exit code on a pipe of its own, which git doesn't
+  inherit (`Trunk::FetchEnding`). A run that recorded a slot's lock is alive
+  only while the lock is held and no run recorded the lock after it
+  (`pipeline_runs.slot_order`), since the pool hands a free slot to the next
+  taker. Two gaps of milliseconds stay: an id can change hands between the
+  process table read for a cancel and its kill, and a stage's leader, reaped
+  as it ends, leaves an id that is free once its group is empty while the
+  stage's row names it, until the stage's end is recorded.
 - **fun-ci leaves the temp folder to the projects' tools and the system.**
   The temp files stages make belong to the projects' tools, which make the
   same files when someone runs the suites by hand. Pointing stages at a temp

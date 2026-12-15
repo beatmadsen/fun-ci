@@ -7,6 +7,7 @@ require "fun_ci/persistence/trunk_checks"
 # Each run checks its commit against the trunk (acceptance-tests.md, AT-11.21, AT-11.22).
 class TestTriggerTrunkCheck < Minitest::Test
   CONFLICTS = FunCi::Trunk::Merge.conflicts(["lib/cart.rb"], ahead: 3, behind: 4)
+  FAST_RAISES = ->(cmd) { cmd.include?("fast.sh") ? raise(IOError, "pipe gone") : ["", FakeStatus.new(true, 0)] }
 
   def teardown = @client&.close
 
@@ -18,6 +19,13 @@ class TestTriggerTrunkCheck < Minitest::Test
 
   def test_should_record_the_check_when_lint_fails
     trigger(->(cmd) { cmd.include?("lint.sh") ? ["", FakeStatus.new(false, 1)] : ["", FakeStatus.new(true, 0)] })
+
+    assert_equal CONFLICTS, check.merge
+  end
+
+  # So its fetch's process is released however the stages end.
+  def test_should_record_the_check_when_running_a_stage_raises
+    assert_raises(IOError) { trigger(FAST_RAISES) }
 
     assert_equal CONFLICTS, check.merge
   end
@@ -44,7 +52,7 @@ class TestTriggerTrunkCheck < Minitest::Test
                                     recorder: recorder)
     @client.trigger(commit_hash: "abc1234", branch: "feat/cart")
 
-    assert_equal %i[trunk_checked foreground_done], recorder.calls.map(&:first).last(2)
+    assert_equal %i[trunk_checked forget_trunk_fetch foreground_done], recorder.calls.map(&:first).last(3)
   end
 
   private

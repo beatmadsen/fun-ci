@@ -26,6 +26,13 @@ module FunCi
         tolerating { @db.execute("UPDATE pipeline_runs SET fetch_pgid = ? WHERE id = ?", [pgid, @pipeline_run_id]) }
       end
 
+      # Forgets the fetch's process group once the fetch has ended, then
+      # yields, unless the database refused the write and the run still names it.
+      def forget_trunk_fetch
+        forgotten = tolerating { PipelineRun.forget_fetch(@db, @pipeline_run_id) }
+        yield if forgotten
+      end
+
       # How the fetch went; a tip it fetched counts as seen now in every check against it.
       def trunk_fetched(fetched, tip)
         tolerating do

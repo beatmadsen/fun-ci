@@ -25,6 +25,12 @@ class FakeRecorder
   def trunk_checked(check) = @calls << [:trunk_checked, check]
   def trunk_fetched(fetched, tip) = @calls << [:trunk_fetched, fetched, tip]
   def trunk_fetch_process(pgid) = @calls << [:trunk_fetch_process, pgid]
+
+  def forget_trunk_fetch
+    @calls << [:forget_trunk_fetch]
+    yield
+  end
+
   def trunk_check_started = @calls << [:trunk_check_started]
   def trunk_heads(**) = {}
   def trunk_fetches = FunCi::Persistence::TrunkRecording::NoFetches.new
