@@ -451,7 +451,9 @@ would still be fine merged with everyone else's work. §11 of
 - **Checks are rows written once per commit and trunk SHA**
   (`trunk_checks`). A check never goes stale for its pair, only when the
   trunk moves, so a new SHA makes a new row, and two processes checking the
-  same pair write the same row once. What is shown (`in trunk`, `up to date`,
+  same pair write the same row once. A commit keeps its latest check alone:
+  writing one drops the commit's others, since only the latest is read, and
+  a head that stays on the board is rechecked against every new tip. What is shown (`in trunk`, `up to date`,
   `checking`, stale) is derived when read, never stored.
 - **`git merge-tree --write-tree`, in memory, in a scratch object
   directory.** It needs no worktree slot, took about 10 ms here, and with

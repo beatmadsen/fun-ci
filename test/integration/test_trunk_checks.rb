@@ -6,7 +6,8 @@ require "fun_ci/persistence/database"
 require "fun_ci/persistence/trunk_checks"
 require "fun_ci/persistence/pipeline_run"
 
-# Checks of a project's commits against its trunk, written once per commit and trunk SHA.
+# Checks of a project's commits against its trunk, written once per commit and trunk SHA, of which a
+# commit keeps its latest alone.
 class TestTrunkChecks < Minitest::Test
   include DatabaseTestSetup
   include TrunkKit
@@ -23,6 +24,10 @@ class TestTrunkChecks < Minitest::Test
 
   def record_run(sha, branch)
     FunCi::Persistence::PipelineRun.create(@db, commit_hash: sha, branch: branch, project_path: "/project")
+  end
+
+  def check_count(sha, project: "/project")
+    @db.get_first_value("SELECT COUNT(*) FROM trunk_checks WHERE project_path = ? AND commit_hash = ?", [project, sha])
   end
 
   def test_should_give_back_the_recorded_check_as_the_commit_s_latest
@@ -42,6 +47,37 @@ class TestTrunkChecks < Minitest::Test
     @checks.record(trunk_check("abc1234", CONFLICTS, seen_at: SEEN, sha: "aaa"), checked_at: SEEN)
 
     assert_equal "bbb", @checks.latest("abc1234").tip.sha
+  end
+
+  def test_should_leave_a_commit_one_row_when_it_is_checked_against_a_new_tip
+    @checks.record(trunk_check("abc1234", CONFLICTS, seen_at: SEEN, sha: "aaa"), checked_at: SEEN)
+    @checks.record(trunk_check("abc1234", CONFLICTS, seen_at: SEEN + 60, sha: "bbb"), checked_at: SEEN + 60)
+
+    assert_equal [1, "bbb"], [check_count("abc1234"), @checks.latest("abc1234").tip.sha]
+  end
+
+  def test_should_keep_the_latest_check_when_a_lower_ranked_one_is_recorded_afterwards
+    @checks.record(trunk_check("abc1234", CONFLICTS, seen_at: SEEN + 60, sha: "bbb"), checked_at: SEEN + 60)
+    @checks.record(trunk_check("abc1234", CONFLICTS, seen_at: SEEN, sha: "aaa"), checked_at: SEEN + 120)
+
+    assert_equal [1, "bbb"], [check_count("abc1234"), @checks.latest("abc1234").tip.sha]
+  end
+
+  def test_should_keep_another_commit_s_check_when_a_commit_is_checked_again
+    @checks.record(trunk_check("other12", CONFLICTS, seen_at: SEEN, sha: "aaa"), checked_at: SEEN)
+    @checks.record(trunk_check("abc1234", CONFLICTS, seen_at: SEEN, sha: "aaa"), checked_at: SEEN)
+    @checks.record(trunk_check("abc1234", CONFLICTS, seen_at: SEEN + 60, sha: "bbb"), checked_at: SEEN + 60)
+
+    assert_equal 1, check_count("other12")
+  end
+
+  def test_should_keep_another_project_s_check_when_a_commit_is_checked_again
+    FunCi::Persistence::TrunkChecks.new(@db, "/elsewhere").record(trunk_check("abc1234", CONFLICTS, seen_at: SEEN),
+                                                                  checked_at: SEEN)
+    @checks.record(trunk_check("abc1234", CONFLICTS, seen_at: SEEN + 60, sha: "bbb"), checked_at: SEEN + 60)
+    @checks.record(trunk_check("abc1234", CONFLICTS, seen_at: SEEN + 120, sha: "ccc"), checked_at: SEEN + 120)
+
+    assert_equal 1, check_count("abc1234", project: "/elsewhere")
   end
 
   def test_should_keep_the_first_check_of_a_pair_recorded_twice

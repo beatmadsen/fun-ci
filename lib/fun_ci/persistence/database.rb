@@ -31,7 +31,8 @@ module FunCi
         )
       SQL
 
-      # One row per commit and trunk SHA, written once (architecture.md, Checking against the trunk).
+      # One row per commit and trunk SHA, written once, of which a commit keeps its latest
+      # (architecture.md, Checking against the trunk).
       TRUNK_CHECKS_TABLE = <<~SQL
         CREATE TABLE IF NOT EXISTS trunk_checks (
           id INTEGER PRIMARY KEY,

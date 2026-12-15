@@ -73,6 +73,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   unless it is in a session of its own.
 
 ### Fixed
+- A commit keeps its latest check against the trunk alone. Every run checked
+  each other branch's head against a new trunk tip and added a row for it, so
+  a head that stayed on the board collected a row for every tip the trunk
+  reached, though only the latest is ever read.
 - A daily or weekly job runs once a day or once a week per repository, in
   whichever checkout commits. Each git worktree of a repository, such as one
   an agent makes for a task, used to find every job never run and start it
