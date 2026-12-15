@@ -70,6 +70,42 @@ class TestLegacyHooks < Minitest::Test
     assert_empty legacy.warnings
   end
 
+  def test_should_not_warn_about_a_pre_commit_hook_that_runs_a_command_whose_name_ends_in_fun_ci
+    pre_commit("#!/bin/sh\nmy-fun-ci\n")
+
+    assert_empty legacy.warnings
+  end
+
+  def test_should_not_warn_about_a_pre_commit_hook_that_runs_a_command_named_fun_ci_and_more
+    pre_commit("#!/bin/sh\nfun-ci-wrapper\n")
+
+    assert_empty legacy.warnings
+  end
+
+  def test_should_not_warn_about_a_pre_commit_hook_that_runs_a_script_named_fun_ci_sh
+    pre_commit("#!/bin/sh\nfun-ci.sh\n")
+
+    assert_empty legacy.warnings
+  end
+
+  def test_should_not_warn_about_a_pre_commit_hook_that_looks_for_the_dot_fun_ci_folder
+    pre_commit("#!/bin/sh\ntest -d .fun-ci || exit 0\n")
+
+    assert_empty legacy.warnings
+  end
+
+  def test_should_not_warn_about_a_pre_commit_hook_that_enters_a_folder_named_fun_ci
+    pre_commit("#!/bin/sh\ncd tools/fun-ci && make\n")
+
+    assert_empty legacy.warnings
+  end
+
+  def test_should_not_warn_about_a_pre_commit_hook_that_runs_a_script_in_a_folder_named_fun_ci
+    pre_commit("#!/bin/sh\nfun-ci/run\n")
+
+    assert_empty legacy.warnings
+  end
+
   def test_should_not_warn_without_a_pre_commit_hook
     assert_empty legacy.warnings
   end

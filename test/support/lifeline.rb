@@ -13,8 +13,12 @@
 # reach of ProcessDeadline; once none do, the group may be gone and its id
 # another's. A holder already killed may still hold on while it exits, and
 # macOS then refuses the group's kill with EPERM, or finds it gone: either
-# way nothing is left to stop.
+# way nothing is left to stop. A holder in the test's own group is never
+# killed with it: closing raises SharedGroup instead.
 class Lifeline
+  # Its holders are in the test's own process group, which close won't kill.
+  class SharedGroup < StandardError; end
+
   # Yields a lifeline in `dir`, and closes it however the block ends.
   def self.open(dir)
     lifeline = new(dir)
@@ -39,7 +43,7 @@ class Lifeline
   def all_ended? = @reader.read == "held\n"
 
   def close
-    @kill.call("KILL", -Integer(File.read(@group))) if held?
+    stop_holders if held?
   rescue Errno::ESRCH, Errno::EPERM
     nil
   ensure
@@ -47,6 +51,16 @@ class Lifeline
   end
 
   private
+
+  # Never the test's own group, which a holder shares when the code under
+  # test started it without a group of its own: killing that group would kill
+  # the test (StrayProcesses refuses it too).
+  def stop_holders
+    group = Integer(File.read(@group))
+    raise SharedGroup, "holders in the test's own process group, #{group}" if group == Process.getpgrp
+
+    @kill.call("KILL", -group)
+  end
 
   # Whether any holder still holds on; a holder records its group first.
   def held?
