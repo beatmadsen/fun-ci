@@ -190,6 +190,14 @@ renderer through the gem's own lookup, and has it draw a frame headless
 (`script/smoke-platform-gem.sh`; lesson from agent-tome and agent-chat:
 whatever no clean install checks, drifts).
 
+The renderer in the two glibc gems (`x86_64-linux`, `aarch64-linux`) runs on
+glibc 2.34 or newer. The linker binds each glibc symbol at the version the
+build machine's glibc gives it, so a newer runner image could raise that floor
+without anyone choosing to. CI reads the versions the built renderer asks for
+(`objdump -T`) and fails above 2.34 (`script/glibc_floor.rb`, after the build
+in `gems.yml`). Raising the floor leaves out the distributions below it, so it
+is a decision with a changelog entry, never a side effect of a runner image.
+
 ## Worktree isolation for pipelines
 
 Problem in 1.x: the pre-commit hook records `git rev-parse HEAD` — the
