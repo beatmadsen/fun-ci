@@ -74,19 +74,24 @@ module FunCi
       end
 
       # Deletes every row and raw file of it, unless it is in use (checked
-      # again before each transaction). A block is run between transactions.
+      # again before each transaction), in no more transactions than the rows
+      # it holds as it starts need. A block is run between transactions.
       # Answers :removed, or :in_use when it stopped for that reason.
       def delete(older_than:)
-        loop do
+        turns.times do
           deleted = delete_batch(older_than)
           return :in_use if deleted.nil?
           return :removed if deleted < @batch
 
           yield if block_given?
         end
+        :removed
       end
 
       private
+
+      # A transaction for each full batch of the rows it holds now, and one for the rest.
+      def turns = (TABLES.sum { |table| count(table) } / @batch) + 1
 
       def delete_batch(older_than)
         taken = @db.transaction(:immediate) { take_batch unless in_use?(older_than) }

@@ -117,9 +117,23 @@ class TestCheckoutRows < Minitest::Test
     assert_equal [:in_use, 1, 1], [outcome, row_count("trunk_checks", GONE), row_count("pipeline_runs", GONE)]
   end
 
+  def test_should_leave_rows_written_meanwhile_once_the_rows_it_started_with_are_gone
+    3.times { add_trunk_check(GONE) }
+
+    rows(GONE, batch: 2).delete(older_than: A_WEEK_AGO) { add_trunk_check(GONE) }
+
+    assert_equal 1, row_count("trunk_checks", GONE)
+  end
+
+  def test_should_answer_that_it_removed_them_when_rows_written_meanwhile_are_left
+    3.times { add_trunk_check(GONE) }
+
+    assert_equal :removed, rows(GONE, batch: 2).delete(older_than: A_WEEK_AGO) { add_trunk_check(GONE) }
+  end
+
   private
 
-  def rows(path) = FunCi::Persistence::CheckoutRows.new(@db, path)
+  def rows(path, batch: 100) = FunCi::Persistence::CheckoutRows.new(@db, path, batch: batch)
 
   # Runs, stages, trunk checks, trunk fetch claims, job runs, hidden branches and hidden jobs.
   def all_rows(path)

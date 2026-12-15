@@ -65,7 +65,20 @@ class TestOldRunsBatches < Minitest::Test
     assert_equal 4, row_count("pipeline_runs", GONE)
   end
 
+  def test_should_leave_runs_that_go_only_after_it_started_for_the_next_time
+    add_run(GONE, commit: "c0", stages: 0)
+    add_run(GONE, commit: "c1", stages: 0)
+
+    old_runs(keep: 1, batch: 1).delete { add_run(GONE, commit: "late", stages: 0) }
+
+    assert_equal %w[c1 late], commits(GONE)
+  end
+
   private
+
+  def commits(path)
+    @db.execute("SELECT commit_hash FROM pipeline_runs WHERE project_path = ? ORDER BY id", [path]).flatten
+  end
 
   def old_runs(keep:, batch: 100) = FunCi::Persistence::OldRuns.new(@db, GONE, keep: keep, batch: batch)
 end

@@ -2,6 +2,7 @@
 
 require_relative "../../test_helper"
 require_relative "../../support/open_descriptors"
+require_relative "../../support/process_deadline"
 require "fun_ci/pipeline/process_runner"
 
 # A command that couldn't be started, or whose pid the caller failed to take
@@ -9,6 +10,7 @@ require "fun_ci/pipeline/process_runner"
 # unreaped and no pipe open.
 class TestProcessRunnerUntold < Minitest::Test
   include OpenDescriptors
+  include ProcessDeadline
 
   class Host
     include FunCi::Pipeline::ProcessRunner
@@ -44,7 +46,8 @@ class TestProcessRunnerUntold < Minitest::Test
   # Answers the pid it was told.
   def start_untold(command)
     told = nil
-    assert_raises(IOError) { Host.new.start_process(command) { |pid| failing_to_record(told = pid) } }
+    recording = ->(pid) { failing_to_record(told = pid) }
+    assert_raises(IOError) { within_deadline { Host.new.start_process(command, &recording) } }
     told
   end
 

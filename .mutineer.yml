@@ -44,3 +44,11 @@ ignore:
   # removes the staged file with it: no path names the file then, so nobody
   # can wait on its lock, and the descriptor closes when it is collected.
   - bdfa1ec10e4f
+  # CleanupProcess#ended_within?: `>=` as `>`. A clock read equal to the deadline only polls once more.
+  - 6116e5814ce7
+  # DailyCommand#swept: the block's `nil` as `true`. Sweep#remove drops the value; `{}` is a RuboCop offence.
+  - dd66b833d205
+  # DailyStart#call: the rescue's `nil` as `true`. A forked child ends with it, dropping the value.
+  - 450a8e981ddf
+  # WorktreePrune#machine: `db: nil` as `true`. Kinds::LegacyFolders reads the machine's state folder alone.
+  - 82fd944f69fc

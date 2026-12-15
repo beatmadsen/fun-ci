@@ -1,12 +1,15 @@
 # frozen_string_literal: true
 
 require_relative "../../test_helper"
+require_relative "../../support/process_deadline"
 require "fun_ci/leftovers/cleanup_process"
 
 # The daily cleanup's process as DailyStart starts, waits for and stops it
 # (acceptance-tests.md, AT-14.19): in a group of its own, and its group killed
 # when it runs past the watchdog's limit.
 class TestCleanupProcess < Minitest::Test
+  include ProcessDeadline
+
   def setup
     @process = FunCi::Leftovers::CleanupProcess.new
     @pids = []
@@ -39,7 +42,7 @@ class TestCleanupProcess < Minitest::Test
 
   def test_should_stop_it_when_its_group_is_killed
     pid = spawned("sleep", "30")
-    @process.kill_group(pid)
+    within_deadline { @process.kill_group(pid) }
     @pids.delete(pid)
 
     assert_raises(Errno::ESRCH) { Process.kill(0, pid) }

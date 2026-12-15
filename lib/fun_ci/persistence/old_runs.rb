@@ -40,9 +40,10 @@ module FunCi
         outputs.paths(found.flatten)
       end
 
-      # Deletes it all. A block is run between transactions.
+      # Deletes it all, in no more transactions than the rows that would go as
+      # it starts. A block is run between transactions.
       def delete
-        loop do
+        turns.times do
           taken = @db.transaction(:immediate) { take(current_scope) }
           outputs.delete(taken.stages)
           return if taken.rows.zero?
@@ -52,6 +53,13 @@ module FunCi
       end
 
       private
+
+      # A transaction takes one row at least, so there are no more than the rows that would go now.
+      def turns
+        now = current_scope
+        stages = "stage_jobs WHERE pipeline_run_id IN (#{now.going})"
+        [now.runs, stages, now.trunk_checks, now.branches].sum { |from| count(from) }
+      end
 
       def binds = { "path" => @path, "keep" => @keep }
       def outputs = RawOutputs.beside(@db.filename("main"))
