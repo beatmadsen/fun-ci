@@ -4,20 +4,18 @@ require "optparse"
 
 module FunCi
   module Leftovers
-    # The arguments of `fun-ci prune [--leftovers] [--dry-run]`: none, for this
-    # project's worktrees; --leftovers, to remove the machine's leftovers; or
-    # both, to list them.
+    # The arguments of `fun-ci prune [--leftovers] [--dry-run]`: none, to
+    # remove fun-ci's entries for this project; --leftovers, for the machine's
+    # leftovers instead; --dry-run, to list what either would remove.
     module PruneOptions
       class Invalid < StandardError; end
 
       Parsed = Data.define(:leftovers, :dry_run)
-      DRY_RUN_ALONE = "takes --dry-run only with --leftovers"
 
       def self.parse(args)
         values = { leftovers: false, dry_run: false }
         left = parser(values).parse(args)
         raise Invalid, "takes no #{left.join(" ")}" if left.any?
-        raise Invalid, DRY_RUN_ALONE if values[:dry_run] && !values[:leftovers]
 
         Parsed.new(**values)
       rescue OptionParser::ParseError => e

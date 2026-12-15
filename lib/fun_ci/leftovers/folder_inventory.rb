@@ -49,6 +49,9 @@ module FunCi
 
       def own = worktrees + stamps
 
+      # Every lock file of the folder's entries, whether or not it exists.
+      def locks = (guarded + turns).map { |path| "#{path}.lock" } + marks.values
+
       # When fun-ci last used the folder: its stamps' newest change; for a
       # folder holding no entry at all, its own last change; otherwise nil.
       def last_use
@@ -74,7 +77,6 @@ module FunCi
 
       def slot_locks = names_in(within("worktrees"), SLOT_LOCK).map { |name| within("worktrees/#{name}") }
       def job_locks = names_in(within("jobs"), JOB_LOCK).grep(Jobs::Folders::NAME).map { |name| within("jobs/#{name}") }
-      def locks = (guarded + turns).map { |path| "#{path}.lock" } + marks.values
 
       def mtime(path)
         File.lstat(path).mtime

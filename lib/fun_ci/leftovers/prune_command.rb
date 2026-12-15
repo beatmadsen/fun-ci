@@ -9,14 +9,14 @@ require_relative "wording"
 require_relative "../persistence/database"
 require_relative "../persistence/state_dir"
 require_relative "../persistence/read_only_database"
-require_relative "../pipeline/worktree_prune"
+require_relative "project_prune"
 
 module FunCi
   module Leftovers
-    # `fun-ci prune`: with no options, this project's worktrees; with
-    # --leftovers, the machine's leftovers removed (acceptance-tests.md,
-    # AT-14.9), and with --dry-run too, listed, with nothing written (AT-14.4).
-    # Answers the exit code.
+    # `fun-ci prune`: with no options, fun-ci's entries for this project
+    # removed (AT-14.20); with --leftovers, the machine's leftovers removed
+    # (acceptance-tests.md, AT-14.9); with --dry-run, either listed, with
+    # nothing written (AT-14.4). Answers the exit code.
     class PruneCommand
       # Raised when the database can't be opened and set up.
       class Unopened < StandardError; end
@@ -30,7 +30,7 @@ module FunCi
 
       def run(args)
         options = PruneOptions.parse(args)
-        return project_worktrees unless options.leftovers
+        return project_entries(options) unless options.leftovers
 
         options.dry_run ? dry_run : leftovers_removed
       rescue PruneOptions::Invalid => e
@@ -83,12 +83,9 @@ module FunCi
       def machine(db) = Machine.new(state_dir: @state_dir, db: db, now: Time.now)
       def database_path = File.join(@state_dir, "db.sqlite3")
 
-      def project_worktrees
-        removed = Pipeline::WorktreePrune.new(Pipeline::Worktrees.new(@project_dir)).run
-        @io.stdout.puts "Removed #{removed} fun-ci worktree#{"s" unless removed == 1}."
-        0
-      rescue Pipeline::WorktreePrune::Busy, Pipeline::Worktrees::GitError => e
-        failed(e, 1)
+      def project_entries(options)
+        worktrees = Pipeline::Worktrees.new(@project_dir, state_dir: @state_dir)
+        ProjectPrune.new(io: @io, worktrees: worktrees).run(dry_run: options.dry_run)
       end
 
       def failed(error, code)

@@ -48,6 +48,31 @@ class TestLegacyFoldersListing < Minitest::Test
     assert_equal [File.join(@repository, "fun-ci")], kind.leftovers.map(&:path)
   end
 
+  def test_should_list_a_folder_holding_only_a_worktree_with_no_lock_beside_it
+    worktree("worktrees/slot-0")
+
+    assert_equal [File.join(@repository, "fun-ci")], kind.leftovers.map(&:path)
+  end
+
+  def test_should_make_no_lock_while_listing_a_worktree_with_none_beside_it
+    worktree("worktrees/slot-0")
+    kind.leftovers
+
+    refute_path_exists File.join(@repository, "fun-ci", "worktrees", "slot-0.lock")
+  end
+
+  def test_should_count_a_worktree_with_no_lock_beside_it_in_its_size
+    slot = worktree("worktrees/slot-0")
+
+    assert_equal FunCi::Leftovers::Size.of(slot), kind.leftovers.first.bytes
+  end
+
+  def test_should_not_list_a_folder_holding_only_a_worktree_of_another_repository
+    worktree("worktrees/slot-0", repository: File.join(@tmp, "other", ".git"))
+
+    assert_empty kind.leftovers
+  end
+
   def test_should_count_only_fun_ci_s_entries_in_its_size
     File.write(write("notes.txt"), "n" * 10_000)
     lock = write("worktrees/slot-0.lock")

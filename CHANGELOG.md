@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `fun-ci prune --dry-run` lists what `fun-ci prune` would remove in the
+  project, each entry with its size, and then the total. It removes nothing.
 - `fun-ci prune --leftovers --dry-run` lists what fun-ci has left in its state
   folder, each with its size and why it is a leftover, and then the total. It
   changes nothing: no file is removed and no database is made or written. It
@@ -48,6 +50,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   folder once it is empty. The dry run lists it by its full path.
 
 ### Changed
+- `fun-ci prune` removes fun-ci's other entries in the project as well as its
+  worktrees: the locks, waiting marks, turn files and the record in the
+  project's folder, and what an older fun-ci kept in `.git/fun-ci/`. It says
+  how many worktrees it removed, and still refuses while a run or a job holds
+  a lock. It no longer runs `git worktree prune`, so git keeps its entries for
+  your own worktrees on a disk that isn't mounted. A job's folder that is a
+  link, and anything else in the folder that fun-ci didn't make, stays.
 - A stage's processes still in its group when the stage ends are ended with
   it. A process that has started a session of its own (`setsid`) by then
   stays, so a daemon a stage starts keeps running.

@@ -42,11 +42,11 @@ module FunCi
         def remove(leftover) = remove_folder(File.dirname(leftover.path))
 
         # Removes fun-ci's entries in the repository's folder, each under its
-        # lock, then its folders from the deepest up; :in_use when a lock
-        # someone holds stays.
+        # lock (made for one that has none), then its folders from the deepest
+        # up; :in_use when a lock someone holds stays.
         def remove_folder(repository)
           root = File.join(repository, NAME)
-          locks = ENTRIES.flat_map { |dir, name| locks(File.join(root, dir), name) }
+          locks = ENTRIES.flat_map { |dir, name| guarded_locks(File.join(root, dir), name) }
           held = locks.reject { |lock| freed?(lock, repository) }
           [*ENTRIES.keys.map { |dir| File.join(root, dir) }, root].each { |dir| Dir.rmdir(dir) if emptied?(dir) }
           held.empty? ? :removed : :in_use
@@ -63,11 +63,12 @@ module FunCi
         end
 
         # The locks of fun-ci's names in its folders, and the worktrees of the
-        # repository beside them.
+        # repository of those names, with a lock beside them or not.
         def own_entries(repository)
-          locks = ENTRIES.flat_map { |dir, name| locks(File.join(repository, NAME, dir), name) }
-          entries = locks.map { |lock| lock.delete_suffix(".lock") }
-          locks + entries.select { |entry| worktree_of?(entry, repository) }
+          ENTRIES.flat_map do |dir, name|
+            path = File.join(repository, NAME, dir)
+            locks(path, name) + named_folders(path, name).select { |entry| worktree_of?(entry, repository) }
+          end
         end
 
         # Its folders, not links, the deepest first.
@@ -77,6 +78,25 @@ module FunCi
         def foreign(root, own)
           folders = folders(root)
           folders.flat_map { |dir| Dir.children(dir).map { |name| File.join(dir, name) } } - own - folders
+        end
+
+        # An entry with no lock beside it gets one, which guards its removal
+        # as any other's, as FolderRemoval does for a worktree.
+        def guard_unlocked(dir, name)
+          named_folders(dir, name).each { |folder| Pipeline::LockFile.take_if_free("#{folder}.lock")&.close }
+        end
+
+        # The folders, not links, in `dir` with fun-ci's names.
+        def named_folders(dir, name)
+          return [] unless directory?(dir)
+
+          paths = Dir.children(dir).grep(name).map { |child| File.join(dir, child) }
+          paths.select { |path| directory?(path) }
+        end
+
+        def guarded_locks(dir, name)
+          guard_unlocked(dir, name)
+          locks(dir, name)
         end
 
         def locks(dir, name)

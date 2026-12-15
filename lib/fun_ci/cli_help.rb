@@ -25,7 +25,7 @@ module FunCi
         init           Initialize .fun-ci/ with template scripts
         install-hooks  Install post-commit and pre-push git hooks
         check          Verify project setup
-        prune          Remove fun-ci's worktrees when no pipeline is running
+        prune          Remove fun-ci's worktrees and other entries for this project when no pipeline is running
         status         Say where a commit's run stands, as an exit code an agent can act on
         runs           List this project's recent runs, newest first
         wait           Wait for a commit's verdict, then exit with it as status does
@@ -43,8 +43,8 @@ module FunCi
         --background   (trigger) Run the pipeline in the background and return at once
         --everything   (init) Run init + install-hooks + check in one step
         --stack NAME   (init) Write the scripts for this stack, such as go, instead of the one detected
-        --leftovers    (prune) Remove every leftover of fun-ci's on this machine, instead of this project's worktrees
-        --dry-run      (prune) List them with their sizes, and change nothing
+        --leftovers    (prune) Remove every leftover of fun-ci's on this machine, instead of this project's entries
+        --dry-run      (prune) List what would be removed, with sizes, and change nothing
         --need LEVEL   (status, wait, why) What must pass: build, fast (default) or all
         --within TIME  (wait) Give up undecided after 30, 30s or 5m
         --follow-branch  (wait) Move on to the newer commit that superseded the run

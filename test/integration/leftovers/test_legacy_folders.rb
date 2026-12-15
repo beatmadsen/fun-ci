@@ -41,6 +41,16 @@ class TestLegacyFolders < Minitest::Test
     assert_equal [removals, false], [git.removals, File.exist?(File.join(@repository, "fun-ci"))]
   end
 
+  # No lock beside it: someone deleted it, and plain `fun-ci prune` removes it too.
+  def test_should_remove_a_worktree_through_git_that_has_no_lock_beside_it
+    slot = worktree("worktrees/slot-0")
+    git = FakeLeftoverGit.new
+
+    kind(git).remove_folder(@repository)
+
+    assert_equal [[@repository, slot]], git.removals
+  end
+
   def test_should_keep_a_lock_someone_holds_and_answer_in_use
     lock = write("worktrees/slot-0.lock")
 

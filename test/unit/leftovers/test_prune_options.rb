@@ -3,9 +3,9 @@
 require_relative "../../test_helper"
 require "fun_ci/leftovers/prune_options"
 
-# The arguments `fun-ci prune` takes: none, for this project's worktrees,
-# --leftovers, to remove the machine's leftovers, or --leftovers --dry-run, to
-# list them.
+# The arguments `fun-ci prune` takes: none, for this project's entries,
+# --leftovers, for the machine's leftovers, and --dry-run, to list what either
+# would remove.
 class TestPruneOptions < Minitest::Test
   def test_should_take_leftovers_with_a_dry_run
     assert_equal parsed(leftovers: true, dry_run: true), parse("--dry-run", "--leftovers")
@@ -19,8 +19,8 @@ class TestPruneOptions < Minitest::Test
     assert_equal parsed(leftovers: true, dry_run: false), parse("--leftovers")
   end
 
-  def test_should_refuse_a_dry_run_without_leftovers
-    assert_raises(FunCi::Leftovers::PruneOptions::Invalid) { parse("--dry-run") }
+  def test_should_take_a_dry_run_alone
+    assert_equal parsed(leftovers: false, dry_run: true), parse("--dry-run")
   end
 
   def test_should_refuse_an_option_it_does_not_know

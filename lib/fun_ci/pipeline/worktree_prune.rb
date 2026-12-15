@@ -1,59 +1,60 @@
 # frozen_string_literal: true
 
-require "fileutils"
-require_relative "lock_file"
+require_relative "slot_lock"
 require_relative "worktrees"
+require_relative "../leftovers/folder_removal"
+require_relative "../leftovers/git"
+require_relative "../leftovers/kinds/legacy_folders"
+require_relative "../leftovers/machine"
+require_relative "../leftovers/project_entries"
 
 module FunCi
   module Pipeline
-    # Removes every slot of a project's worktree pool and every daily or
-    # weekly job's worktree, those an older fun-ci kept under the git
-    # directory too, and git's entries for them, when no run or job holds one. It takes each slot's lock first, so a run
-    # starting meanwhile waits until the slot is gone and then checks it out
-    # afresh.
+    # Removes fun-ci's entries for a project (acceptance-tests.md, AT-14.20):
+    # its worktrees, each through git, with the locks, waiting marks, turn
+    # files and record in its folder under the state folder, and what an
+    # older fun-ci kept in its repository's `fun-ci/` folder. It refuses,
+    # removing nothing, while a run or a job holds a lock. A run that takes an
+    # entry after that keeps it (Leftovers::FolderRemoval takes each entry's
+    # lock); the rest goes. It has git forget no worktree but those it removes.
     class WorktreePrune
       class Busy < StandardError; end
 
-      # open: opens a lock file for prune (LockFile.take_if_free).
-      def initialize(worktrees, open: LockFile::OPEN)
+      # removed: how many worktrees went; kept: whether a run took an entry
+      # meanwhile, which stays.
+      Outcome = Data.define(:removed, :kept)
+
+      # git: Leftovers::Git, which removes a worktree with git's entry for it.
+      def initialize(worktrees, git: nil)
         @worktrees = worktrees
-        @open = open
+        @git = git
       end
 
-      # How many worktrees it removed. Raises Busy, removing nothing, while a
-      # run or a job holds one.
       def run
-        locks = take_locks
-        locks.each { |lock| FileUtils.rm_rf(lock.path.delete_suffix(".lock")) }
-        @worktrees.prune
-        locks.size
-      ensure
-        locks&.each(&:close)
+        entries = Leftovers::ProjectEntries.new(@worktrees.folder, @worktrees.repository)
+        refuse_while_held(entries.locks)
+        worktrees = entries.worktrees
+        answers = remove
+        Outcome.new(removed: worktrees.count { |path| !File.exist?(path) }, kept: answers.include?(:in_use))
       end
 
       private
 
-      # Every slot's lock, or none: on the first slot a run holds, it lets go
-      # of the locks it took before raising Busy.
-      def take_locks
-        slot_paths.each_with_object([]) do |path, locks|
-          lock = LockFile.take_if_free("#{path}.lock", open: @open)
-          next locks << lock if lock
-
-          locks.each(&:close)
-          raise Busy, "fun-ci is running something in #{path}"
-        end
+      def refuse_while_held(locks)
+        held = locks.find { |lock| SlotLock.held?(lock) }
+        raise Busy, "fun-ci is running something in #{held.delete_suffix(".lock")}" if held
       end
 
-      def slot_paths
-        patterns.flat_map { |pattern| Dir.glob(pattern) }.map { |path| path.delete_suffix(".lock") }.uniq
+      def remove
+        deleting = ->(path) { git.remove_worktree(@worktrees.repository, path) }
+        folder = Leftovers::FolderRemoval.new(@worktrees.folder, delete_worktree: deleting).remove
+        [folder, legacy.remove_folder(@worktrees.repository)]
       end
 
-      def patterns
-        legacy = @worktrees.legacy_dir
-        [File.join(@worktrees.root, "slot-*"), File.join(@worktrees.jobs_root, "*"),
-         File.join(legacy, "worktrees", "slot-*"), File.join(legacy, "jobs", "*")]
-      end
+      def legacy = Leftovers::Kinds::LegacyFolders.new(machine, git: git)
+      def machine = Leftovers::Machine.new(state_dir: state_dir, db: nil, now: Time.now)
+      def git = @git ||= Leftovers::Git.new(state_dir)
+      def state_dir = File.dirname(@worktrees.folder, 2)
     end
   end
 end

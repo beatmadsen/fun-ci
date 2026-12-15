@@ -8,13 +8,13 @@ require "stringio"
 # `fun-ci prune` given options it doesn't take runs nothing and says so.
 class TestPruneCommandUsage < Minitest::Test
   def test_should_exit_with_a_usage_error
-    assert_equal 64, prune("--dry-run")
+    assert_equal 64, prune("now")
   end
 
-  def test_should_say_which_options_go_together
-    prune("--dry-run")
+  def test_should_say_which_argument_it_does_not_take
+    prune("now")
 
-    assert_equal "fun-ci prune: takes --dry-run only with --leftovers\n", @io.stderr.string
+    assert_equal "fun-ci prune: takes no now\n", @io.stderr.string
   end
 
   private

@@ -64,9 +64,6 @@ module FunCi
         true
       end
 
-      # Has git forget the worktrees whose directories are gone.
-      def prune = git(@project_root, "worktree", "prune")
-
       private
 
       # Whether +sha+ descends from the commit checked out at +path+.
