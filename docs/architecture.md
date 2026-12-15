@@ -735,8 +735,12 @@ files.
   as a folder. Dead runs are recorded before any row goes, since the
   kinds that delete rows take only final runs; those kinds come before
   `StrayOutputs`, which takes raw output whose row is gone; and `FreePages`
-  comes last, to give back the space the others freed. A leftover in use is
-  skipped and named, and an error removing one is reported while the others
+  comes last, to give back the space the others freed. A kind removes only
+  the leftovers it listed, so the cleanup names every byte the dry run counted:
+  `OldRuns` trims a checkout's evidence and raw output past retention but
+  leaves raw output whose row is gone to `StrayOutputs`, and `GoneJobs`
+  leaves the job runs of a checkout `GoneCheckouts` takes to that kind. A
+  leftover in use is skipped and named, and an error removing one is reported while the others
   go on. A worktree in use as a cache is never a leftover.
 - **`fun-ci prune` keeps its meaning, and `--leftovers` reaches the whole
   machine.** Plain `prune` removes this project's worktrees, refused while one

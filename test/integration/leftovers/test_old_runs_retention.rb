@@ -74,6 +74,15 @@ class TestOldRunsRetention < Minitest::Test
     assert_equal [nil, "stage output"], [raw.read(stages.first), raw.read(stages.last)]
   end
 
+  def test_should_leave_a_raw_output_whose_stage_row_is_gone
+    runs(@dir, 11)
+    raw.write(900, "output of a stage whose row is gone")
+
+    kind(keep: 1000).remove(leftovers(keep: 1000).first)
+
+    assert_equal "output of a stage whose row is gone", raw.read(900)
+  end
+
   private
 
   # `count` runs of distinct commits, c<from> on; answers their stage ids.

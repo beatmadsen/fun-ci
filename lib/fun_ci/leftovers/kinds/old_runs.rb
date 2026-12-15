@@ -38,7 +38,7 @@ module FunCi
         def remove(leftover)
           path = leftover.path.delete_suffix(SUFFIX)
           old_runs(path).delete
-          Retention.apply(@machine.db, path)
+          Retention.trim(@machine.db, path)
           :removed
         end
 

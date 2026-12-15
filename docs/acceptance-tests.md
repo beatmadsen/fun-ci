@@ -1413,6 +1413,8 @@ leftovers
 checkout has it
 **And** its job runs are the repository's, whichever checkout recorded them
 (14.22), and one of them within two weeks keeps it, whatever its lock says
+**And** a run that a checkout gone by 14.15 recorded goes with that
+checkout's rows, counted and removed there alone
 **And** an entry in `jobs/` that isn't a job's worktree (a link, or a folder
 whose `.git` doesn't name the repository) never is.
 

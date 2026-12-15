@@ -7,6 +7,7 @@ require_relative "../leftover"
 require_relative "../own_entries"
 require_relative "../size"
 require_relative "../trace"
+require_relative "gone_checkouts"
 require_relative "../../jobs/folders"
 require_relative "../../pipeline/lock_file"
 require_relative "../../pipeline/slot_lock"
@@ -18,8 +19,9 @@ module FunCi
       # `<name>.lock`, once no checkout of the repository and no local
       # branch's head has its script, its lock is free and nobody has taken
       # it for two weeks (acceptance-tests.md, AT-14.12); with it go its job
-      # runs, their raw output and its hidden rows. The job stamps its lock as
-      # it takes it.
+      # runs, their raw output and its hidden rows, but those of a checkout
+      # GoneCheckouts takes, which go with that checkout's rows. The job
+      # stamps its lock as it takes it.
       class GoneJobs
         UNTAKEN_FOR = 2 * Gone::WEEK
 
@@ -28,6 +30,7 @@ module FunCi
           @machine = machine
           @entries = OwnEntries.new(machine.state_dir)
           @git = git
+          @gone = GoneCheckouts.new(machine)
         end
 
         # Each listed at its worktree, or at its lock where no worktree is left.
@@ -101,7 +104,15 @@ module FunCi
         end
 
         def rows_of(job, repository, checkouts = @git.checkouts(repository))
-          JobRows.new(@machine.db, File.basename(job), repository: repository, checkouts: checkouts)
+          place = JobRows::Place.new(repository: repository, checkouts: checkouts, gone: gone_checkouts)
+          JobRows.new(@machine.db, File.basename(job), place)
+        end
+
+        # The checkouts whose rows Kinds::GoneCheckouts takes, job runs and all.
+        def gone_checkouts
+          return [] if @machine.db.nil?
+
+          Persistence::CheckoutRows.paths(@machine.db).select { |path| @gone.takes?(path) }
         end
 
         def forgotten(job, rows)
@@ -114,8 +125,11 @@ module FunCi
           reason = "a job no checkout or branch has, untaken since #{taken(job, rows).strftime("%Y-%m-%d")}, " \
                    "#{runs} job run#{"s" unless runs == 1}"
           path = absent?(job) ? "#{job}.lock" : job
-          Leftover.new(kind: self, path: path, reason: reason, bytes: Size.of(job) + Size.of("#{job}.lock"))
+          Leftover.new(kind: self, path: path, reason: reason, bytes: bytes(job, rows))
         end
+
+        # Its worktree and lock, and its runs' raw output, which go with it.
+        def bytes(job, rows) = [job, "#{job}.lock", *rows.raw_paths].sum { |path| Size.of(path) }
 
         def job_lock?(path) = Jobs::Folders::NAME.match?(File.basename(path, ".lock"))
 
