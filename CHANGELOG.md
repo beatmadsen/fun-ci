@@ -8,22 +8,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- `fun-ci prune --dry-run` lists the entries `fun-ci prune` would remove in
-  the project, each with its size, and then the total. It removes nothing.
-- `fun-ci prune --leftovers --dry-run` lists fun-ci's leftovers in its state
-  folder, each with its size and the reason it is a leftover, and then the
-  total. It changes nothing: no file is removed and no database is made or
-  written. It lists the turn files of branches idle for a day and the folders
-  of stages whose process is gone.
-- `fun-ci prune --leftovers --dry-run` lists the worktree slots a repository's
-  pool no longer hands out: a slot numbered at or past the largest
-  `worktree_slots` any checkout of the repository sets (2 where none does),
-  once nobody has taken it for a day. `fun-ci prune --leftovers` removes
-  its worktree with git's entry for it, its lock and its waiting mark.
+- Once a day, a background run removes fun-ci's leftovers on its own, after
+  its stages, with `fun-ci prune --leftovers --daily`. It leaves the
+  database's free pages, starts no removal after a minute and is stopped after
+  five. The first comes a day after the state is set up.
+  `fun-ci prune --leftovers --dry-run` ends with the last one
+  (`Last daily cleanup: 2026-12-14 09:12, removed 3.0M`), and a background
+  trigger warns on stderr when the last one kept an error or didn't finish.
 - `fun-ci prune --leftovers` removes the leftovers `--dry-run` lists, from any
   directory, printing each line as it goes. It skips and names one in use,
   reports an error removing one and goes on, and never removes a worktree in
   use as a cache or anything fun-ci didn't make.
+- `fun-ci prune --leftovers` removes the worktree slots a repository's pool no
+  longer hands out, with git's entry for each, its lock and its waiting mark.
+  A slot is one when it is numbered at or past the largest `worktree_slots`
+  any checkout of the repository sets (2 where none does) and nobody has taken
+  it for a day. `--dry-run` lists them.
 - `fun-ci prune --leftovers` removes the rows of a checkout that is gone, with
   its raw output, once nothing of it has run for a week and none of its runs is
   unfinished, and raw output files whose stage or job run is gone. A checkout
@@ -51,26 +51,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   folder once it is empty. The dry run lists it by its full path. A worktree
   named `fun-ci` in that place, in a bare repository that holds its
   worktrees, is yours, and neither `prune` command touches it.
-- Once a day, a background run cleans up fun-ci's leftovers on its own, after
-  its stages: `fun-ci prune --leftovers --daily`, which starts no removal after
-  a minute and is stopped after five. The first comes a day after the state is
-  set up. `fun-ci prune --leftovers --dry-run` ends with
-  the last one (`Last daily cleanup: 2026-12-14 09:12, removed 3.0M`), and a
-  background trigger warns on stderr when the last one kept an error or didn't
-  finish.
+- `fun-ci prune --dry-run` lists the entries `fun-ci prune` would remove in
+  the project, each with its size, and then the total. It removes nothing.
+- `fun-ci prune --leftovers --dry-run` lists fun-ci's leftovers in its state
+  folder, each with its size and the reason it is a leftover, and then the
+  total. It changes nothing: no file is removed and no database is made or
+  written. It lists the turn files of branches idle for a day and the folders
+  of stages whose process is gone.
 
 ### Changed
 - `fun-ci prune` removes fun-ci's other entries in the project as well as its
   worktrees: the locks, waiting marks, turn files and the record in the
   project's folder, and the entries an older fun-ci kept in `.git/fun-ci/`. It
-  says how many worktrees it removed, and still refuses while a run or a job
-  holds a lock. It no longer runs `git worktree prune`, so git keeps its
+  prints the number of worktrees removed, and still refuses while a run or a
+  job holds a lock. It no longer runs `git worktree prune`, so git keeps its
   entries for your own worktrees on a disk that isn't mounted. A job's folder
   that is a link, and anything else in the folder that fun-ci didn't make,
   stays.
 - A stage's processes still in its group when the stage ends are ended with
-  it. A process that has started a session of its own (`setsid`) by then
-  stays, so a daemon a stage starts keeps running.
+  it. A process that has started a session of its own by then stays, so a
+  daemon a stage starts keeps running.
 - An extractor's child still printing after its command exits is ended at
   once. Its output within the short drain after the command is lost,
   unless it is in a session of its own.
@@ -91,7 +91,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A run whose worktree git can't check out, because the disk is full or git
   may not write there, fails: its lint and build are recorded failed without
   running, `fun-ci status` and `fun-ci why` say they didn't run and give
-  git's message, and `fun-ci trigger` says why in one line on stderr and
+  git's message, and `fun-ci trigger` gives the reason in one line on stderr and
   exits 1. It used to print a backtrace and leave the run waiting until
   another command found its trigger gone. A daily or weekly job whose
   worktree can't be checked out likewise says it didn't run, where it used to
@@ -100,8 +100,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   each other branch's head against a new trunk tip and added a row for it, so
   a head that stayed on the board collected a row for every tip the trunk
   reached, though only the latest is ever read.
-- A daily or weekly job runs once a day or once a week per repository, in
-  whichever checkout commits. Each git worktree of a repository, such as one
+- A daily or weekly job runs once a day or once a week per repository, from
+  any of its checkouts. Each git worktree of a repository, such as one
   an agent makes for a task, used to find every job never run and start it
   again. `fun-ci jobs`, `status`, `events` and the console show the job's
   latest run in any checkout of the repository.
@@ -118,8 +118,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Cancelling a run that never got a worktree slot no longer signals its
   trigger's process id once that process is gone. The run is recorded
   cancelled, and nothing is signalled unless `ps` shows the id still held by a
-  process that started before the run was recorded. Before, a newer commit
-  could kill whichever process had been given that id since.
+  process that had started by the time the run was recorded. Before, a newer
+  commit could kill the process given that id since.
 - A run no longer names a process once that process is done, so cancelling it
   later signals no process id the system may have handed out again. A failed
   stage's or job's process group is forgotten as the command ends, before its
@@ -133,6 +133,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   even when running a stage raises.
 - A command whose process id fun-ci failed to record no longer waits to run
   until the trigger exits: it is turned away and reaped at once.
+- `fun-ci check` no longer tells you to take fun-ci out of a `pre-commit` hook
+  that only runs a script kept in `.fun-ci/`. It warned whenever the hook's
+  text held `fun-ci` anywhere, a path included. It now looks for fun-ci as a
+  command.
 
 ## [2.5.0] - 2026-11-11
 

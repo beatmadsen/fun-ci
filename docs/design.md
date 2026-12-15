@@ -587,6 +587,8 @@ digging into internals: the cause obvious, the next step clear.
 | A newer commit on the same branch | `Cancelled stale pipeline for <old>. Starting fresh for <new>.` | carries on |
 | A pushed commit's fast verdict is a failure | The run's stages, then `fast failed:` and the failures it reported or its last lines; the push stops | non-zero |
 | The trunk can't be fetched | The check goes ahead against the trunk fun-ci has, marked STALE with the fetch's error | the pipeline's own |
+| A worktree git can't check out, even made again (a full disk, a folder git may not write, a commit whose objects are gone) | One line on stderr, `fun-ci: <short sha> failed, as its worktree couldn't be checked out: <git's message>`; lint and build are recorded failed as not run, and `status` and `why` say they didn't run and why | 1 |
+| A slot git refuses to check out in, or one an interrupted removal left half removed | fun-ci makes the worktree again and the run goes on, with lint and build on the slow suite's budget, since the new worktree is cold | the pipeline's own |
 | The database is busy | fun-ci waits for it, for up to 5 seconds; if it stays busy, the stages run on unrecorded and fun-ci says once to trigger again | the pipeline's own |
 | The database can't be written (a full disk, a read-only file) | The stages run on unrecorded, and fun-ci says once where the database is and to check the disk | the pipeline's own |
 | The last daily cleanup kept an error or didn't finish | The background trigger that finds the next one due says `fun-ci: the last daily cleanup kept 1 error: ...`, or `..., claimed <when>, didn't finish`, on stderr; the run goes ahead | 0 |
@@ -596,3 +598,8 @@ the console and to an agent that asks (`status`, `wait --need all`, `events`),
 never in the commit or the push. If its process dies without finishing, the
 console, or a waiting agent, notices on its next poll and records the slow
 stage, and the run, failed.
+
+The same goes for a run whose trigger died before it finished, because the
+machine went down or something killed it: its unfinished stages are recorded
+failed, with evidence that their process died, and the run is settled. A run cut
+short with no stage unfinished is recorded cancelled.
