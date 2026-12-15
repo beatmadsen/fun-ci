@@ -60,10 +60,10 @@ strand the developer: when fun-ci or its setup is missing, the commit or push
 goes ahead without CI and says so.
 
 **Local.** Everything runs on the developer's machine. fun-ci records outcomes
-in SQLite, and of what a stage prints it keeps only a failed stage's output, so
-whoever reads the failure can see why. Its worktrees keep their ignored build
-caches from one run to the next, and it [cleans up](#cleaning-up) what nothing
-will use again.
+in SQLite, and of a stage's output it keeps only a failed stage's, so the
+reader of a failure can see its cause. Its worktrees keep their ignored build
+caches from one run to the next, and it [cleans up](#cleaning-up) the
+leftovers nothing will use again.
 
 ## The pipeline
 

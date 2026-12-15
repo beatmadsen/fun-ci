@@ -8,19 +8,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- `fun-ci prune --dry-run` lists what `fun-ci prune` would remove in the
-  project, each entry with its size, and then the total. It removes nothing.
-- `fun-ci prune --leftovers --dry-run` lists what fun-ci has left in its state
-  folder, each with its size and why it is a leftover, and then the total. It
-  changes nothing: no file is removed and no database is made or written. It
-  lists the turn files of branches idle for a day and the folders of stages
-  whose process is gone.
+- `fun-ci prune --dry-run` lists the entries `fun-ci prune` would remove in
+  the project, each with its size, and then the total. It removes nothing.
+- `fun-ci prune --leftovers --dry-run` lists fun-ci's leftovers in its state
+  folder, each with its size and the reason it is a leftover, and then the
+  total. It changes nothing: no file is removed and no database is made or
+  written. It lists the turn files of branches idle for a day and the folders
+  of stages whose process is gone.
 - `fun-ci prune --leftovers --dry-run` lists the worktree slots a repository's
   pool no longer hands out: a slot numbered at or past the largest
   `worktree_slots` any checkout of the repository sets (2 where none does),
   once nobody has taken it for a day. `fun-ci prune --leftovers` removes
   its worktree with git's entry for it, its lock and its waiting mark.
-- `fun-ci prune --leftovers` removes what `--dry-run` lists, from any
+- `fun-ci prune --leftovers` removes the leftovers `--dry-run` lists, from any
   directory, printing each line as it goes. It skips and names one in use,
   reports an error removing one and goes on, and never removes a worktree in
   use as a cache or anything fun-ci didn't make.
@@ -59,16 +59,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - `fun-ci prune` removes fun-ci's other entries in the project as well as its
   worktrees: the locks, waiting marks, turn files and the record in the
-  project's folder, and what an older fun-ci kept in `.git/fun-ci/`. It says
-  how many worktrees it removed, and still refuses while a run or a job holds
-  a lock. It no longer runs `git worktree prune`, so git keeps its entries for
-  your own worktrees on a disk that isn't mounted. A job's folder that is a
-  link, and anything else in the folder that fun-ci didn't make, stays.
+  project's folder, and the entries an older fun-ci kept in `.git/fun-ci/`. It
+  says how many worktrees it removed, and still refuses while a run or a job
+  holds a lock. It no longer runs `git worktree prune`, so git keeps its
+  entries for your own worktrees on a disk that isn't mounted. A job's folder
+  that is a link, and anything else in the folder that fun-ci didn't make,
+  stays.
 - A stage's processes still in its group when the stage ends are ended with
   it. A process that has started a session of its own (`setsid`) by then
   stays, so a daemon a stage starts keeps running.
 - An extractor's child still printing after its command exits is ended at
-  once. What it prints within the short drain after the command is lost,
+  once. Its output within the short drain after the command is lost,
   unless it is in a session of its own.
 
 ### Fixed
