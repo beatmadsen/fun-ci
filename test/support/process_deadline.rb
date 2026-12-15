@@ -21,8 +21,18 @@ module ProcessDeadline
   MUTATING = !ENV["MUTATION_TESTING"].nil?
   SECONDS = MUTATING ? 5 : 30
 
+  # The ps that lists the rows, as its row reads.
+  LISTING = /\A\d+ \S+\s+\S+ ps -A /
+
   class << self
     attr_accessor :hung
+
+    # The rows of a table that run for the process `pid`: its children and the
+    # members of their groups, but not the ps that lists them.
+    def running(rows, pid)
+      groups = rows.select { |_, parent| parent == pid }.map(&:first)
+      rows.select { |_, parent, group, _| parent == pid || groups.include?(group) }.map(&:last).grep_v(LISTING)
+    end
   end
 
   def within_deadline(&)
@@ -63,12 +73,7 @@ module ProcessDeadline
     end
   end
 
-  # Not the ps that lists them.
-  def still_running
-    groups = children
-    table.select { |_, parent, group, _| parent == Process.pid || groups.include?(group) }.map(&:last)
-         .grep_v(/\A\d+ \S+ \S+ ps -A /)
-  end
+  def still_running = ProcessDeadline.running(table, Process.pid)
 
   # A child that leads no group of its own is killed alone; one already gone,
   # such as the ps that listed it, needs nothing.

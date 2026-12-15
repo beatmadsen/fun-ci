@@ -19,14 +19,23 @@ class TestProcessRunnerOverBudget < Minitest::Test
 
   # Leaves the process group, waits to be let go by a line on the FIFO it
   # is given, then for the stage, the pid it is given, to be killed and
-  # reaped, and prints `late`. Its stderr stays out of the output asserted on.
-  ESCAPEE = "ruby -rtimeout -e 'Process.setsid; Timeout.timeout(5) { File.open(ARGV[0], &:gets) }; " \
-            "Timeout.timeout(5) { sleep 0.01 while (Process.kill(0, ARGV[1].to_i) rescue nil) }; puts :late'"
+  # reaped, and prints `late`; the alarm ends it after 10 s. Its stderr stays
+  # out of the output asserted on. Perl, since the hook waits for it to open
+  # the FIFO within the test's deadline: a Ruby child, which loads Bundler
+  # here, took up to 6.9 s to get there in a loaded mutation run, perl under 1 s.
+  LATE = "use POSIX; POSIX::setsid(); alarm 10; open(my $f, '<', $ARGV[0]); <$f>; " \
+         "select(undef, undef, undef, 0.01) while kill(0, $ARGV[1]); print qq{late\n};\n"
 
   # Leaves for a session of its own, then says so in a line on the FIFO it
   # is given, and sleeps. Run from the test's directory, its command line
   # names it, so the stray-process guard stops it if the kill doesn't.
   DETACHED = "use POSIX; POSIX::setsid(); open(my $f, '>', $ARGV[0]); print $f qq{\\n}; close $f; sleep 300;\n"
+
+  # What ends an overrun without reading the process table: these tests'
+  # stages leave nothing in their tree for it to find, and `ps -A` can take
+  # seconds of the deadline beside other work. The test of a session of its
+  # own, which the table is there for, reads the real one.
+  NO_TABLE = FunCi::Pipeline::GroupEnd.new(table: -> { [] })
 
   def setup
     @dir = Dir.mktmpdir
@@ -53,7 +62,7 @@ class TestProcessRunnerOverBudget < Minitest::Test
               "while :; do sleep 0.05; done'"
     hook = ->(pid) { Process.kill("USR1", -pid) && dumped.line }
 
-    assert_includes over_budget(command, stuck, hook), "dumped\n"
+    assert_includes over_budget(command, stuck, launch_with(hook)), "dumped\n"
   end
 
   # Output can still come after the kill, from whatever still holds the
@@ -65,10 +74,11 @@ class TestProcessRunnerOverBudget < Minitest::Test
   def test_a_command_over_budget_keeps_what_is_printed_while_its_output_drains
     stuck = fifo("stuck")
     release = File.join(@dir, "release").tap { |path| File.mkfifo(path) }
-    command = %(sh -c "(#{ESCAPEE} #{release} $$ 2>/dev/null &); echo > #{stuck.path}; exec tail -f /dev/null")
+    late = File.join(@dir, "late.pl").tap { |path| File.write(path, LATE) }
+    command = %(sh -c "(perl #{late} #{release} $$ 2>/dev/null &); echo > #{stuck.path}; exec tail -f /dev/null")
     hook = ->(_pid) { File.write(release, "go\n") }
 
-    assert_equal "late\n", over_budget(command, stuck, hook, drain: ProcessDeadline::SECONDS)
+    assert_equal "late\n", over_budget(command, stuck, launch_with(hook, drain: ProcessDeadline::SECONDS))
   end
 
   # As Playwright's web server, which Node starts in a session of its own.
@@ -77,7 +87,7 @@ class TestProcessRunnerOverBudget < Minitest::Test
     Lifeline.open(@dir) do |lifeline|
       escapee = File.join(@dir, "escapee.pl").tap { |path| File.write(path, DETACHED) }
       command = %(sh -c "#{lifeline.hold}; perl #{escapee} #{stuck.path} & wait")
-      over_budget(command, stuck)
+      over_budget(command, stuck, launch_with(nil, group_end: FunCi::Pipeline::GroupEnd.new))
 
       assert(within_deadline { lifeline.all_ended? })
     end
@@ -87,9 +97,12 @@ class TestProcessRunnerOverBudget < Minitest::Test
 
   def fifo(name) = Fifo.make(File.join(@dir, name)).tap { |made| @fifos << made }
 
-  # What the command printed, once it wrote a line to `stuck` and `hook` ran before the kill.
-  def over_budget(command, stuck, hook = nil, drain: FunCi::Pipeline::ProcessRunner::DRAIN_SECONDS)
-    launch = FunCi::Pipeline::ProcessRunner::Launch.new(before_kill: hook, drain: drain)
+  def launch_with(hook, drain: FunCi::Pipeline::ProcessRunner::DRAIN_SECONDS, group_end: NO_TABLE)
+    FunCi::Pipeline::ProcessRunner::Launch.new(before_kill: hook, drain: drain, group_end: group_end)
+  end
+
+  # What the command printed, once it wrote a line to `stuck` and the launch's hook ran before the kill.
+  def over_budget(command, stuck, launch = launch_with(nil))
     within_deadline do
       Host.new.run_process_with_timeout(command, 30, launch: launch, timer: ->(*) { stuck.line && nil }).first
     end
