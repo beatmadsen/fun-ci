@@ -4,6 +4,7 @@ require_relative "../leftover"
 require_relative "../../persistence/active_runs"
 require_relative "../../persistence/active_jobs"
 require_relative "../../persistence/free_space"
+require_relative "../../persistence/state_dir"
 
 module FunCi
   module Leftovers
@@ -36,7 +37,8 @@ module FunCi
 
         def leftover(space)
           reason = "#{space.free} of #{space.total} pages free"
-          Leftover.new(kind: self, path: @machine.db.filename("main"), reason: reason, bytes: space.bytes)
+          path = File.join(@machine.state_dir, Persistence::StateDir::DATABASE)
+          Leftover.new(kind: self, path: path, reason: reason, bytes: space.bytes)
         end
 
         def active?

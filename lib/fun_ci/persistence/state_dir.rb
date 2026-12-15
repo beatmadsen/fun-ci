@@ -9,6 +9,7 @@ module FunCi
     # user can read it, since what fun-ci keeps can hold a secret masking missed.
     module StateDir
       MODE = 0o700
+      DATABASE = "db.sqlite3"
 
       # Creates the directory if need be, and makes it the user's alone.
       def self.prepare(path)

@@ -37,7 +37,7 @@ module FunCi
 
         def strays(source)
           ids = @machine.db.execute("SELECT id FROM #{source.table}").flatten
-          Persistence::RawOutputs.new(File.join(File.dirname(@machine.db.filename("main")), source.folder)).strays(ids)
+          Persistence::RawOutputs.new(File.join(@machine.state_dir, source.folder)).strays(ids)
         end
 
         def row?(table, id) = !@machine.db.get_first_value("SELECT 1 FROM #{table} WHERE id = ?", [id]).nil?

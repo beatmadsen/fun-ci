@@ -16,7 +16,14 @@ class TestFreePages < Minitest::Test
   def test_should_list_the_database_file_once_a_quarter_of_it_is_free
     fill_and_free(keep: 5)
 
-    assert_equal [File.join(File.realpath(@dir), "db.sqlite3")], leftovers.map(&:path)
+    assert_equal [File.join(@dir, "db.sqlite3")], leftovers.map(&:path)
+  end
+
+  def test_should_list_the_database_under_the_state_folder_as_given_when_that_is_a_link
+    fill_and_free(keep: 5)
+    link, db = open_through_a_link
+
+    assert_equal [File.join(link, "db.sqlite3")], kind(db, state: link).leftovers.map(&:path)
   end
 
   def test_should_count_the_free_pages_in_bytes
@@ -88,8 +95,8 @@ class TestFreePages < Minitest::Test
 
   def leftovers = kind.leftovers
 
-  def kind(db = @db)
-    machine = FunCi::Leftovers::Machine.new(state_dir: @dir, db: db, now: NOW)
+  def kind(db = @db, state: @dir)
+    machine = FunCi::Leftovers::Machine.new(state_dir: state, db: db, now: NOW)
     FunCi::Leftovers::Kinds::FreePages.new(machine)
   end
 end

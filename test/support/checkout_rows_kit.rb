@@ -20,8 +20,18 @@ module CheckoutRowsKit
   end
 
   def close_database
+    @linked&.close
     @db.close
     FileUtils.rm_rf(@dir)
+  end
+
+  # A connection to the database through a link to its folder, as a state
+  # folder under a link (macOS's /var) is reached; answers the link and the connection.
+  def open_through_a_link
+    link = File.join(Dir.mktmpdir("link"), "state")
+    File.symlink(@dir, link)
+    @linked = FunCi::Persistence::Database.connection(File.join(link, "db.sqlite3"))
+    [link, @linked]
   end
 
   def raw = FunCi::Persistence::RawOutputs.beside(File.join(@dir, "db.sqlite3"))

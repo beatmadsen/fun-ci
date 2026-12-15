@@ -16,13 +16,20 @@ class TestStrayOutputs < Minitest::Test
   def test_should_list_the_raw_output_of_a_stage_whose_row_is_gone
     raw.write(900, "output")
 
-    assert_equal [File.join(File.realpath(@dir), "raw", "900.gz")], leftovers.map(&:path)
+    assert_equal [File.join(@dir, "raw", "900.gz")], leftovers.map(&:path)
+  end
+
+  def test_should_list_a_file_under_the_state_folder_as_given_when_that_is_a_link
+    raw.write(900, "output")
+    link, db = open_through_a_link
+
+    assert_equal [File.join(link, "raw", "900.gz")], kind(db, state: link).leftovers.map(&:path)
   end
 
   def test_should_list_the_raw_output_of_a_job_run_whose_row_is_gone
     raw_jobs.write(900, "output")
 
-    assert_equal [File.join(File.realpath(@dir), "raw-jobs", "900.gz")], leftovers.map(&:path)
+    assert_equal [File.join(@dir, "raw-jobs", "900.gz")], leftovers.map(&:path)
   end
 
   def test_should_not_list_raw_output_whose_row_exists
@@ -84,8 +91,8 @@ class TestStrayOutputs < Minitest::Test
 
   def leftovers = kind.leftovers
 
-  def kind(db = @db)
-    machine = FunCi::Leftovers::Machine.new(state_dir: @dir, db: db, now: NOW)
+  def kind(db = @db, state: @dir)
+    machine = FunCi::Leftovers::Machine.new(state_dir: state, db: db, now: NOW)
     FunCi::Leftovers::Kinds::StrayOutputs.new(machine)
   end
 end
