@@ -4,43 +4,58 @@ require_relative "../../test_helper"
 require_relative "../../support/job_run_kit"
 require_relative "../../support/body_script"
 require_relative "../../support/process_deadline"
+require_relative "../../support/fifo"
+require_relative "../../support/lifeline"
 
 # A job past its budget is killed with its process group, its script run by
-# the real process runner (acceptance-tests.md, AT-13.9). That it is recorded
-# out of time is decided in memory (test_job_run.rb).
+# the real process runner within the job's own budget (acceptance-tests.md,
+# AT-13.9). That it is recorded out of time is decided in memory
+# (test_job_run.rb). The job runs at the test's own priority: at a job's own
+# the machine's other work starves its script (test_job_priority.rb pins it).
 class TestJobOverBudget < Minitest::Test
   include JobRunKit
   include ProcessDeadline
 
-  # The child holds the only write end of a FIFO, which closes when it dies
-  # and not before, so reading to the end waits for its death itself. Its
-  # state in ps would say less: killed at a job's low priority on a busy
-  # machine, a process stays runnable until it is scheduled to exit. The
-  # FIFO is read from before the child opens it, as Lifeline reads one,
-  # since on macOS a reader whose open waited for its writer can miss the
-  # end (support/fifo.rb); the child says `held` first, so a read that
-  # comes before it is no end.
+  # The budget runs out when the child says it has started, having taken
+  # hold of the lifeline: on a clock, a script that started late was killed
+  # before it had started the child, and nothing was shown to die.
   def test_should_kill_the_process_a_job_past_its_budget_started
-    File.mkfifo(fifo)
-    File.open(fifo, File::RDONLY | File::NONBLOCK) do |death|
-      overrun
+    Lifeline.open(@dir) do |lifeline|
+      overrun(lifeline)
 
-      assert_equal("held\n", within_deadline { death.read })
+      assert(within_deadline { lifeline.all_ended? })
     end
+  end
+
+  def test_should_hold_the_script_to_the_job_s_own_budget
+    asked = []
+    write_job("true")
+    start_job(time_budgets: { "jobs/mutation" => 17 },
+              budget_timer: ->(reading, budget) { (asked << budget) && reading.join })
+
+    assert_equal [17], asked
   end
 
   private
 
-  def fifo = File.join(@dir, "child")
+  # A job whose script starts a child in its group, which takes hold of the
+  # lifeline, says it has started and outlives any deadline unless killed.
+  def overrun(lifeline)
+    Fifo.open(File.join(@dir, "started")) do |started|
+      write_job("(#{lifeline.hold}; echo > '#{started.path}'; exec sleep 300) &\nwait")
+      start_job(budget_timer: ->(*) { started.line && nil })
+    end
+  end
 
-  # A job whose script starts a child in its group, which holds the FIFO and
-  # says so, then waits longer than its budget of a second; the child
-  # outlives any deadline unless it is killed.
-  def overrun
+  def write_job(body)
     script = File.join(project, ".fun-ci", "daily", "mutation.sh")
     File.delete(script)
-    BodyScript.write(script, "(echo held >&3; exec sleep 300) 3>'#{fifo}' &\nwait")
-    seams = FunCi::Pipeline::Seams.new(stage_dir: -> { FakeStageDir.new }, time_budgets: { "jobs/mutation" => 1 })
+    BodyScript.write(script, body)
+  end
+
+  def start_job(**given)
+    seams = FunCi::Pipeline::Seams.new(stage_dir: -> { FakeStageDir.new },
+                                       priorities: FunCi::Pipeline::Priorities::NONE, **given)
     commit = FunCi::Pipeline::Commit.new(sha: SHA, branch: "main")
     within_deadline { FunCi::Jobs::JobRun.new(job, commit, site, seams).start }
   end

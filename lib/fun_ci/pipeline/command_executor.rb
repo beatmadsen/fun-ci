@@ -8,14 +8,16 @@ module FunCi
     # Runs a stage command within its budget and answers [output, status, timed_out].
     # An injected command runner replaces the real process and signals a blown
     # budget by raising Timeout::Error. A real process inherits fun-ci's own
-    # environment; an injected runner sees `environment` in its place.
+    # environment; an injected runner sees `environment` in its place. `timer`
+    # answers whether a real process finished within its budget (BUDGET).
     class CommandExecutor
       include ProcessRunner
 
-      def initialize(command_runner, dir = Dir.pwd, environment = {})
+      def initialize(command_runner, dir = Dir.pwd, environment = {}, timer = BUDGET)
         @command_runner = command_runner
         @dir = dir
         @environment = environment
+        @timer = timer
       end
 
       # Yields the pid of the process the command runs in, when there is one.
@@ -26,9 +28,9 @@ module FunCi
       # a command over budget, while it still runs.
       def call(cmd, budget, launch = Launch.new, &)
         launch = launch.with(chdir: @dir)
-        return run_process_with_timeout(cmd, budget, launch: launch, &) unless @command_runner
+        return injected(cmd, launch, &) if @command_runner
 
-        injected(cmd, launch, &)
+        run_process_with_timeout(cmd, budget, launch: launch, timer: @timer, &)
       end
 
       private

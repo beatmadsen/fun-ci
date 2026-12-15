@@ -18,4 +18,8 @@ class TestSeams < Minitest::Test
   def test_should_start_jobs_and_the_slow_suite_as_this_platform_s_priorities_say
     assert_equal FunCi::Pipeline::Priorities.for(RUBY_PLATFORM), FunCi::Pipeline::Seams.new.priorities
   end
+
+  def test_should_hold_a_real_command_to_its_budget_in_real_seconds_when_no_timer_is_given
+    assert_same FunCi::Pipeline::ProcessRunner::BUDGET, FunCi::Pipeline::Seams.new.budget_timer
+  end
 end

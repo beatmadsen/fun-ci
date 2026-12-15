@@ -15,4 +15,12 @@ class TestCommandExecutorProcess < Minitest::Test
 
     assert_equal "#{dir}\n", output
   end
+
+  def test_the_executor_asks_its_timer_whether_the_command_finished_within_its_budget
+    asked = []
+    seams = FunCi::Pipeline::Seams.new(budget_timer: ->(reading, budget) { (asked << budget) && reading.join })
+    within_deadline { seams.executor(Dir.tmpdir).call("true", 17) }
+
+    assert_equal [17], asked
+  end
 end

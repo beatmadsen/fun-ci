@@ -37,10 +37,12 @@ module FunCi
     # or nil for no check), nil for the project's own; `priorities` what jobs
     # and the slow suite start under; `slow_turns` what a slow suite waits on
     # while an older one of its branch runs (#take(branch) yields once it is
-    # its turn), nil for the project's own SlowTurns.
+    # its turn), nil for the project's own SlowTurns; `budget_timer` answers
+    # whether a real command finished within its budget (ProcessRunner::BUDGET,
+    # in real seconds), for a process test to say when a budget has run out.
     Seams = Data.define(:command_runner, :time_budgets, :commit_resolver, :recorder, :background_launcher, :workspace,
                         :stage_dir, :environment, :clock, :extractor_runner, :process_table, :trunk, :priorities,
-                        :slow_turns)
+                        :slow_turns, :budget_timer)
 
     # Reopened rather than given as a block to Data.define, so tools that read
     # the source (mutineer) see these as Seams' methods.
@@ -57,7 +59,7 @@ module FunCi
           environment: ENV.to_h, clock: MONOTONIC,
           extractor_runner: Evidence::CommandRunner.method(:new),
           process_table: Evidence::ProcessTable.method(:now), trunk: nil, priorities: Priorities.for(RUBY_PLATFORM),
-          slow_turns: nil }
+          slow_turns: nil, budget_timer: ProcessRunner::BUDGET }
       end
 
       # The full SHA of the commit `rev` names, or nil when the repository has none.
@@ -68,7 +70,7 @@ module FunCi
 
       def initialize(**given) = super(**self.class.defaults.merge(given))
       def budgets = DEFAULT_BUDGETS.merge(time_budgets)
-      def executor(dir) = CommandExecutor.new(command_runner, dir, environment)
+      def executor(dir) = CommandExecutor.new(command_runner, dir, environment, budget_timer)
     end
   end
 end

@@ -49,11 +49,12 @@ class TestJobLockProcesses < Minitest::Test
 
   # Runs the job for real, its script starting a child that outlives it: a
   # subshell, which keeps the script's command line, naming the test's temp
-  # root, so the guards find it if it is left running.
+  # root, so the guards find it if it is left running. At the test's own
+  # priority: at a job's own the machine's other work starves its script.
   def leave_a_child_behind
     File.delete(File.join(project, ".fun-ci", "daily", "mutation.sh"))
     BodyScript.write(File.join(project, ".fun-ci", "daily", "mutation.sh"), "(sleep 300; :) >/dev/null 2>&1 &")
-    seams = FunCi::Pipeline::Seams.new(stage_dir: -> { FakeStageDir.new })
+    seams = FunCi::Pipeline::Seams.new(stage_dir: -> { FakeStageDir.new }, priorities: FunCi::Pipeline::Priorities::NONE)
     within_deadline { FunCi::Jobs::JobRun.new(job, FunCi::Pipeline::Commit.new(sha: SHA, branch: "main"), site, seams).start }
   end
 
