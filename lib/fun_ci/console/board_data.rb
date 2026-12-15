@@ -2,27 +2,19 @@
 
 require "time"
 require_relative "../persistence/pipeline_run"
-require_relative "../persistence/stage_job"
 require_relative "../persistence/active_runs"
 require_relative "streak_counter"
 require_relative "trunk_marks"
-require_relative "cancelled_folding"
-require_relative "row_order"
-require_relative "branch_page"
+require_relative "branch_reader"
+require_relative "hiding"
 require_relative "paging"
 require_relative "job_rows"
 require_relative "board_seams"
 require_relative "../persistence/active_jobs"
-require_relative "../persistence/branch_visibility"
 
 module FunCi
   module Console
     class BoardData
-      # How many of a branch's runs are read to fold its cancelled ones and
-      # find its standing against the trunk.
-      BRANCH_WINDOW = 100
-      RECENT_BRANCHES = Persistence::PipelineRun::BOARD_BRANCHES
-
       # seams: a BoardSeams.
       def initialize(db, page_size: 15, seams: BoardSeams.new)
         @db = db
@@ -47,18 +39,14 @@ module FunCi
       end
 
       # Keeps the job of `row` (a JobRow) out of view from now: `snoozed`, until it runs again, or `ignored`.
-      def hide_job(row, kind)
-        Persistence::JobVisibility.new(@db).hide(row.project, row.name, kind, at: @seams.clock.call)
-      end
+      def hide_job(row, kind) = hiding.hide_job(row, kind)
 
-      def show_job(row) = Persistence::JobVisibility.new(@db).show(row.project, row.name)
+      def show_job(row) = hiding.show_job(row)
 
       # Keeps the branch of the run `row` out of view from now: `snoozed`, until its next run, or `ignored`.
-      def hide_run(row, kind)
-        Persistence::BranchVisibility.new(@db).hide(row[:project_path], row[:branch], kind, at: @seams.clock.call)
-      end
+      def hide_run(row, kind) = hiding.hide_run(row, kind)
 
-      def show_run(row) = Persistence::BranchVisibility.new(@db).show(row[:project_path], row[:branch])
+      def show_run(row) = hiding.show_run(row)
 
       # Records failed each job whose process died (acceptance-tests.md, AT-13.6).
       def record_dead_jobs = @seams.run_canceller.record_dead_jobs(@db)
@@ -67,22 +55,12 @@ module FunCi
       # unless it has finished meanwhile.
       def cancel_job(id) = @seams.run_canceller.cancel_job(@db, id)
 
-      # One row per branch, its newest run, for the branches that most need you
-      # and then those run most recently, in RowOrder: a run of cancelled
-      # runs folded into one, with its stages, the branch's standing against
-      # the trunk, and how the user hid the branch (`hidden`, nil while in view).
-      # A hidden branch leaves its place to the next one: as many more are read, and the page keeps as many in view.
+      # One row per branch, its newest run (BranchReader): the rows of the
+      # branches in view, a page of them.
       def runs = branch_page.runs
 
-      # The rows `runs` says, and whether there are branches in view beyond
-      # them, from one read: the hidden branches among those read, and a page
-      # of the others, the first.
-      def branch_page
-        hidden = Persistence::BranchVisibility.new(@db).hidden
-        in_view, out_of_view = heads_read(hidden)
-        rows = (out_of_view + in_view.first(@paging.limit)).map { |head| branch_row(head, hidden) }
-        BranchPage.new(runs: RowOrder.of(rows), more: in_view.size > @paging.limit)
-      end
+      # The rows `runs` says, and whether there are branches in view beyond them.
+      def branch_page = BranchReader.new(@db, @paging).page
 
       # The projects among `runs` whose trunk is stale.
       def stale_trunks(runs, now:) = TrunkMarks.new(@db).stale(runs, now: now)
@@ -100,33 +78,7 @@ module FunCi
 
       private
 
-      def heads(limit, more_among: 0)
-        Persistence::PipelineRun.branch_heads(@db, limit: limit, among: RECENT_BRANCHES + more_among)
-      end
-
-      # The heads in view and those hidden, of a page and one more in view.
-      def heads_read(hidden)
-        read = heads(@paging.limit + hidden.size + 1, more_among: hidden.size)
-        read.partition { |head| !hidden.key?(branch_of(head)) }
-      end
-
-      def branch_of(head) = head.values_at(:project_path, :branch)
-
-      def branch_row(head, hidden)
-        branch_runs = Persistence::PipelineRun.leading_to(@db, head, limit: BRANCH_WINDOW)
-        row = CancelledFolding.fold(branch_runs).first
-        trunk = TrunkMarks.new(@db).mark(branch_runs).first[:trunk]
-        enrich_with_stages(row.merge(trunk: trunk, hidden: hidden[branch_of(head)]))
-      end
-
-      def enrich_with_stages(run)
-        run.merge(stages: Persistence::StageJob.for_run(@db, run[:id]).map { |job| stage(job) })
-      end
-
-      def stage(job)
-        { stage: job[:stage], status: job[:status], duration: Persistence::StageJob.elapsed_duration(job),
-          started_at: job[:started_at], finished_order: job[:finished_order] }
-      end
+      def hiding = Hiding.new(@db, @seams.clock)
     end
   end
 end
