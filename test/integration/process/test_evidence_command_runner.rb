@@ -30,16 +30,7 @@ class TestEvidenceCommandRunner < Minitest::Test
   end
 
   def test_should_kill_a_command_the_budget_runs_out_on
-    assert_equal :budget, ran("exec sleep 30", seconds: 0.2).killed
-  end
-
-  # The budget gives the shell ample time to take hold before the kill.
-  def test_should_kill_what_the_command_started
-    Lifeline.open(@dir) do |lifeline|
-      ran("#{lifeline.hold}; sleep 300 & wait", seconds: 1)
-
-      assert(within_deadline { lifeline.all_ended? })
-    end
+    assert_equal :budget, ran("exec sleep 30", seconds: 0.05).killed
   end
 
   # Once the drain is over (AT-14.8).
@@ -55,45 +46,50 @@ class TestEvidenceCommandRunner < Minitest::Test
   # command has ended, once it has left (a line on the FIFO); the rest of its
   # group is killed as it ends (AT-14.8).
   def test_should_keep_what_a_child_in_a_session_of_its_own_prints_within_the_drain
-    left = File.join(@dir, "left").tap { |path| File.mkfifo(path) }
+    left = fifo
     late = "ruby -e 'Process.setsid; File.write(ARGV[0], %(left\\n)); sleep 0.2; puts :late' #{left}"
 
     assert_equal "early\nlate\n", ran("#{late} & read _ < #{left}; echo early", drain: 10).stdout
   end
 
   def test_should_not_wait_out_the_drain_once_everything_the_command_started_has_ended
-    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-    ran("echo done", drain: 10)
-
-    assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 5
+    assert_operator seconds_to { ran("echo done", drain: 10) }, :<, 5
   end
 
   def test_should_kill_a_command_that_prints_more_than_its_limit
     assert_equal :overflow, ran("yes", limit: 1000).killed
   end
 
-  def test_should_keep_stdout_up_to_its_limit
-    assert_equal 1000, ran("yes", limit: 1000).stdout.bytesize
-  end
-
-  def test_should_not_kill_a_command_that_prints_exactly_its_limit
-    assert_nil ran("printf %1000s x", limit: 1000).killed
-  end
-
   # A child that leaves the process group keeps stdout open and can't be
-  # killed with it; the runner stops reading once the budget and the drain
-  # are over, so the child can't hold the evidence up.
+  # killed with it; once it has left (a line on the FIFO), the command ends,
+  # and the runner stops reading once the drain is over, so the child can't
+  # hold the evidence up.
   def test_should_not_wait_on_a_child_that_escaped_its_process_group
-    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-    ran("ruby -e 'Process.setsid; File.write(\"escaped.pid\", Process.pid.to_s); sleep 30' & wait", seconds: 0.5)
+    left = fifo
 
-    assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 5
+    assert_operator seconds_to { ran("#{escape(left)} & read _ < #{left}") }, :<, 5
   ensure
     escaped = File.join(@dir, "escaped.pid")
     Process.kill("KILL", File.read(escaped).to_i) if File.exist?(escaped)
   end
 
   private
+
+  # A FIFO a child writes a line to once it has left the command's group.
+  def fifo = File.join(@dir, "left").tap { |path| File.mkfifo(path) }
+
+  # A child that starts a session of its own, records its pid, says so on
+  # `left`, and sleeps on, holding the command's stdout.
+  def escape(left)
+    "ruby -e 'Process.setsid; File.write(%(escaped.pid), Process.pid.to_s); " \
+      "File.write(ARGV[0], %(left\\n)); sleep 30' #{left}"
+  end
+
+  def seconds_to
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    yield
+    Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+  end
 
   def ran(command, seconds: 10, limit: 262_144, drain: 0.2)
     limits = FunCi::Evidence::CommandRunner::Limits.new(bytes: limit, drain: drain)

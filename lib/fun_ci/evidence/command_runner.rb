@@ -47,15 +47,7 @@ module FunCi
 
       def finish(ending, reading, seconds)
         ended = ending.await(reading, seconds, @drain)
-        stdout = ended.stdout
-        Ran.new(stdout: text(stdout.byteslice(0, @limit)), stderr: text(File.binread(path("stderr"))),
-                exit_status: ended.status.exitstatus, killed: killed(ended.out_of_time, stdout))
-      end
-
-      def killed(out_of_time, stdout)
-        return :budget if out_of_time
-
-        stdout.bytesize > @limit ? :overflow : nil
+        Ran.of(ended, File.binread(path("stderr")), @limit)
       end
 
       # Kills the command and all it started in its group.
@@ -68,8 +60,29 @@ module FunCi
       rescue Errno::ESRCH, Errno::EPERM
         # The group has gone, or what is left of it is no longer ours.
       end
+    end
 
-      def text(bytes) = bytes.force_encoding(Encoding::UTF_8).scrub("?")
+    class CommandRunner
+      # Methods reopened rather than in Data.define's block, which mutineer
+      # would attribute to the module.
+      class Ran
+        # The run as kept, from how the command ended (a CommandEnd::Ended) and
+        # its stderr: stdout cut to `limit` bytes, why it was killed, as UTF-8.
+        def self.of(ended, stderr, limit)
+          stdout = ended.stdout
+          new(stdout: text(stdout.byteslice(0, limit)), stderr: text(stderr), exit_status: ended.status.exitstatus,
+              killed: killed(ended.out_of_time, stdout.bytesize > limit))
+        end
+
+        def self.killed(out_of_time, overflowed)
+          return :budget if out_of_time
+
+          overflowed ? :overflow : nil
+        end
+
+        def self.text(bytes) = bytes.force_encoding(Encoding::UTF_8).scrub("?")
+        private_class_method :killed, :text
+      end
     end
   end
 end

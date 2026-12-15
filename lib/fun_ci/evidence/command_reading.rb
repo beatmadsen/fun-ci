@@ -25,8 +25,8 @@ module FunCi
       private
 
       def read(buffer)
-        loop do
-          buffer << @reader.readpartial(65_536)
+        while (chunk = @reader.readpartial(65_536))
+          buffer << chunk
           break @stop.call if buffer.bytesize > @limit
         end
         buffer
