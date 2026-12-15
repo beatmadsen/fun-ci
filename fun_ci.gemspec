@@ -23,6 +23,7 @@ Gem::Specification.new do |spec|
                      "kept about a failure (the failures a test runner reported, excerpts picked out by " \
                      "presets for 34 tools, log lines, the end of the output, with secrets masked), so " \
                      "nobody has to run a suite again to see what broke. Results are kept in SQLite. " \
+                     "Once a day fun-ci removes its own leftovers. " \
                      "Any language works, since the stages are shell scripts; fun-ci init writes them " \
                      "for Ruby, Gradle, Maven, Rust, Go, Elixir, Dart, Swift, PHP, .NET, Python, Deno, " \
                      "Bun, Node, Perl, and C and C++ built with CMake or make."

@@ -11,7 +11,7 @@ Fun-CI has two goals. It should be extremely easy to tell whether all is well, a
 There are two ways to use it, and both read the same results:
 
 - **You watch.** `fun-ci console` sits on a second screen. Colour and motion tell you from the corner of your eye that lint passed, the build passed, the fast suite passed, or that something failed and you should look closer. A pass gets a celebration, a failure gets an explosion.
-- **Your agent asks.** A coding agent can't glance at a screen, so it runs commands. `fun-ci wait` blocks until a commit's verdict is in and exits with it, and `fun-ci why` prints everything fun-ci kept about a failure, so the agent never has to rerun a suite to find out what broke.
+- **Your agent asks.** A coding agent can't glance at a screen, so it runs commands. `fun-ci wait` blocks until a commit's verdict is in and exits with it, and `fun-ci why` prints everything fun-ci kept about a failure, so the agent never has to rerun a suite to find the failure.
 
 ## Getting started
 
@@ -21,16 +21,16 @@ cd your-project
 fun-ci init --everything
 ```
 
-This detects your project type, writes four stage scripts into `.fun-ci/`, installs a `post-commit` and a `pre-push` git hook, and checks the setup. It also adds a short section to your `AGENTS.md` (or `CLAUDE.md`, if that is the only one) telling coding agents what to do after a commit; run again after an upgrade, it brings that section up to date.
+This detects your project type, writes four stage scripts into `.fun-ci/`, installs a `post-commit` and a `pre-push` git hook, and checks the setup. It also adds a short section to your `AGENTS.md` (or `CLAUDE.md`, if that is the only one) telling coding agents the steps to take after a commit; run again after an upgrade, it brings that section up to date.
 
-`fun-ci init` has templates for Ruby, Gradle, Maven, Rust, Go, Elixir, Dart, Swift, PHP, .NET, Python, Deno, Bun, Node, Perl, and C and C++ built with CMake or make. [docs/stacks.md](docs/stacks.md) shows how it recognises each one and the commands it writes; `--stack go` picks one by name. In a project it doesn't recognise, such as a new one with no code yet, it writes placeholder scripts that pass, and `fun-ci check` warns about each one until you replace it. Fun-CI works with any project: the stages are shell scripts, so edit them to run whatever your project uses.
+`fun-ci init` has templates for Ruby, Gradle, Maven, Rust, Go, Elixir, Dart, Swift, PHP, .NET, Python, Deno, Bun, Node, Perl, and C and C++ built with CMake or make. [docs/stacks.md](docs/stacks.md) shows how it recognises each one and the commands it writes; `--stack go` picks one by name. In a project it doesn't recognise, such as a new one with no code yet, it writes placeholder scripts that pass, and `fun-ci check` warns about each one until you replace it. Fun-CI works with any project: the stages are shell scripts, so edit them to run your project's own tools.
 
 - `lint.sh`: linter and static analysis
 - `build.sh`: compile or build
 - `fast.sh`: the fast suite (unit tests)
 - `slow.sh`: the slow suite (integration tests)
 
-Each script gets the commit hash as its first argument, its stage's name in `FUN_CI_STAGE`, and exits 0 to pass.
+Each script gets the commit hash as its first argument, its stage's name in `FUN_CI_STAGE`, and exits 0 to pass. A process the script leaves running in its group ends with the stage. One that started a session of its own, as a daemon does, stays.
 
 Upgrading from 1.x? Read [Upgrading to 2.0](#upgrading-to-20) first.
 
@@ -43,7 +43,7 @@ Upgrading from 1.x? Read [Upgrading to 2.0](#upgrading-to-20) first.
 | Fast  | 10 s   | after lint and build pass | the push |
 | Slow  | 5 min  | in the background, beside the fast suite | nothing |
 
-Lint and build run side by side on the commit's checkout, and then the fast and slow suites run side by side on what the build left, all in one worktree. Two stages running at once must not write the same files, so `lint.sh` works on the source code only and `build.sh` compiles everything the suites need, test code included. A linter that needs compiled code belongs in `build.sh` or `fast.sh`. The scripts `fun-ci init` writes keep to this; [Stages side by side](docs/design.md#stages-side-by-side) has the details.
+Lint and build run side by side on the commit's checkout, and then the fast and slow suites run side by side on the build's outputs, all in one worktree. Two stages running at once must not write the same files, so `lint.sh` works on the source code only and `build.sh` compiles everything the suites need, test code included. A linter that needs compiled code belongs in `build.sh` or `fast.sh`. The scripts `fun-ci init` writes keep to this; [Stages side by side](docs/design.md#stages-side-by-side) has the details.
 
 A stage that overruns its budget is killed and reported as over budget, in yellow rather than red: a fast suite that takes 12 seconds has grown too heavy, which is a different problem from a failing test.
 
@@ -51,9 +51,9 @@ After each commit, the `post-commit` hook starts the pipeline in the background 
 
 `install-hooks` leaves a hook another tool wrote alone, and `fun-ci check` warns that no commit is tested until that hook calls fun-ci. Git LFS's own hooks are the exception: fun-ci writes its hooks in their place, and they run git-lfs's after fun-ci's, so LFS objects still reach the remote. After that, `git lfs install` says the hooks exist and exits 2, since it accepts no hook but its own; there is nothing for it to do. `git lfs update --force` would put git-lfs's back, leaving fun-ci out, until you run `fun-ci install-hooks` again.
 
-Each run happens in a git worktree of its own in fun-ci's state directory (`~/.local/state/fun-ci/projects/`, outside `.git/`, which tools such as Vite won't serve files from), checked out at the commit it tests, so you can keep editing while it runs. Ignored files such as `vendor/bundle` or `node_modules` stay in a worktree from one run to the next, which keeps builds quick. A worktree fun-ci has just made has none of them yet, and one nobody used for a day has them as they were then, so in such a run lint and build get the slow suite's five minutes rather than 30 seconds, and `fun-ci status` says so on their lines. A run's build outputs that git ignores stay too, and are only as right as the commit that made them, so a worktree that last tested another branch can hand a run outputs its commit wouldn't make. List those outputs in `.fun-ci/config`, such as `clean: [public/assets, dist]`, and fun-ci removes their ignored files when a worktree moves to a commit that doesn't descend from the one it last tested; that run's lint and build get the longer budget too. Two runs can go at once; set `worktree_slots: 3` in `.fun-ci/config` for more. `fun-ci prune` removes the worktrees, and fun-ci's other files for the project, when you want the space back (`fun-ci prune --dry-run` lists them first), and `fun-ci prune --leftovers --dry-run` lists fun-ci's other leftovers in its state folder, with sizes, without changing anything. Once a day a background run removes those leftovers itself, after its stages, and the dry run's last line says when that last happened and how it went. A newer commit on a branch cancels the older run that is still going, unless a `fun-ci wait` without `--follow-branch` is watching it or its slow suite has started. A slow suite that started always finishes, and the newer run's slow suite waits for it (`waiting` in `fun-ci status`), so on a branch that takes commits faster than its slow suite runs, slow verdicts keep coming and the commits in between skip theirs. A `fun-ci wait` without `--follow-branch` whose run was cancelled anyway, because the newer commit landed before the wait first looked, starts that commit again and waits for that run. A commit run again cancels nothing, and its branch's row in the console stays with the newest commit.
+Each run happens in a git worktree of its own in fun-ci's state directory (`~/.local/state/fun-ci/projects/`, outside `.git/`, which tools such as Vite won't serve files from), checked out at the commit it tests, so you can keep editing while it runs. Ignored files such as `vendor/bundle` or `node_modules` stay in a worktree from one run to the next, which keeps builds quick. A worktree fun-ci has just made has none of them yet, and one nobody used for a day has them as they were then, so in such a run lint and build get the slow suite's five minutes rather than 30 seconds, and `fun-ci status` says so on their lines. A run's build outputs that git ignores stay too, and are only as right as the commit that made them, so a worktree that last tested another branch can hand a run outputs its commit wouldn't make. List those outputs in `.fun-ci/config`, such as `clean: [public/assets, dist]`, and fun-ci removes their ignored files when a worktree moves to a commit that doesn't descend from the one it last tested; that run's lint and build get the longer budget too. Two runs can go at once; set `worktree_slots: 3` in `.fun-ci/config` for more. A newer commit on a branch cancels the older run that is still going, unless a `fun-ci wait` without `--follow-branch` is watching it or its slow suite has started. A slow suite that started always finishes, and the newer run's slow suite waits for it (`waiting` in `fun-ci status`), so on a branch that takes commits faster than its slow suite runs, slow verdicts keep coming and the commits in between skip theirs. A `fun-ci wait` without `--follow-branch` whose run was cancelled anyway, because the newer commit landed before the wait first looked, starts that commit again and waits for that run. A commit run again cancels nothing, and its branch's row in the console stays with the newest commit.
 
-Results are kept in SQLite under `$XDG_STATE_HOME/fun-ci/` (`~/.local/state/fun-ci/` by default), shared by every project on the machine.
+Results are kept in SQLite under `$XDG_STATE_HOME/fun-ci/` (`~/.local/state/fun-ci/` by default), shared by every project on the machine. [Cleaning up](#cleaning-up) covers freeing that space and the history kept.
 
 ## Daily and weekly jobs
 
@@ -64,9 +64,9 @@ Some checks take longer than the time between two commits: a mutation run, a soa
 .fun-ci/weekly/soak.sh
 ```
 
-The script's name is the job's name. Like a stage, it gets the commit's hash as its first argument and passes when it exits 0, and `FUN_CI_JOB` tells it which job it is. There is nothing else to configure.
+The script's name is the job's name. Like a stage, it gets the commit's hash as its first argument and passes when it exits 0, and `FUN_CI_JOB` tells it which job it is. A process it leaves running in its group ends with it, unless that process started a session of its own, as a daemon does. There is nothing else to configure.
 
-Commits start jobs. When the `post-commit` hook runs a pipeline, it also starts the project's due jobs on the commit just made: a job is due when it has never run, when its last run was cancelled, or a day (daily) or a week (weekly) after its last run started, so a project nobody commits to runs none. The jobs take turns, spread evenly over the day: with four jobs, the first starts at once and each next one six hours later. `job_spacing: 30m` in `.fun-ci/config` sets the gap instead, and `0` starts them together. A job waiting its turn says when it starts.
+Commits start jobs. When the `post-commit` hook runs a pipeline, it also starts the project's due jobs on the commit just made: a job is due when it has never run, when its last run was cancelled, or a day (daily) or a week (weekly) after its last run started, so a project nobody commits to runs none. A job runs once a period per repository: every checkout of it, an agent's worktree too, shares its runs, so a new worktree doesn't start every job again. The jobs take turns, spread evenly over the day: with four jobs, the first starts at once and each next one six hours later. `job_spacing: 30m` in `.fun-ci/config` sets the gap instead, and `0` starts them together. A job waiting its turn says when it starts.
 
 Each job runs once at a time, in a worktree of its own beside them, at a lower priority than the stages, so it takes only the cores they leave idle and never holds up a commit's run. It has 24 hours. A newer commit never cancels a job, and a job's result changes no run, no streak and no exit code. The [design](docs/design.md#daily-and-weekly-jobs) has the rest of the rules.
 
@@ -74,13 +74,39 @@ A failed job keeps its evidence as a failed stage does; add entries under `evide
 
 `fun-ci jobs` lists the jobs, each with how its last run went, on which commit, and when it is due again. `fun-ci why --job soak` prints everything kept about the job's last run (`--raw` for its whole output, `--json` for a document), and exits as `why` does for a stage. `fun-ci status` names the jobs whose last run tested the commit you ask about, and any job failing on another commit, and `fun-ci events` says when a job is scheduled, starts and finishes. `fun-ci cancel --job soak` stops the job's run, as `c` does in the console, so it runs again on the next commit. None of them changes a commit's verdict. A job's name is letters, digits, `.`, `_` and `-`, so those commands can be pasted as they are printed.
 
+## Cleaning up
+
+fun-ci removes its own leftovers, so its state folder doesn't grow with every run, and the worktrees and records of a repository you deleted don't stay for good. You can do it by hand too:
+
+```bash
+fun-ci prune --dry-run              # this project's worktrees and other entries, with sizes
+fun-ci prune                        # remove them
+fun-ci prune --leftovers --dry-run  # every leftover on the machine, with its size and its reason
+fun-ci prune --leftovers            # remove them, printing each line as it goes
+```
+
+`fun-ci prune` works in a project. It removes the project's worktrees and fun-ci's other entries for it, caches included, and refuses while a run or a job holds one of their locks. `--leftovers` works from any directory and covers every project on the machine. A dry run changes nothing.
+
+Once a day a background run starts the same cleanup (`fun-ci prune --leftovers --daily`) after its stages are done, so a commit is never held up. It starts no removal after its first minute and is stopped after five, and the rest waits for the next day. The first comes a day after fun-ci's state is set up, by an install or an upgrade. The last line of `fun-ci prune --leftovers --dry-run` reports the last one (`Last daily cleanup: 2026-12-14 09:12, removed 3.0M`, or `none yet`). When the last one kept an error or didn't finish, the next background run that finds a cleanup due says so in one line on stderr, at most once a day.
+
+It takes only entries fun-ci made. It leaves alone an entry a run or a job holds, one used recently, anything of yours in the same folders, and a worktree a project still uses as a cache. A checkout or repository on a disk that may be away (under `/Volumes`, `/media`, `/run/media` or `/mnt`, or under an empty folder), or one fun-ci can't read, is never counted as gone.
+
+History is trimmed too:
+
+- A checkout keeps its newest 1,000 finished runs, and the newest run of each of the 20 branches the console shows. Older runs go a commit at a time, with their stages, and never while one of the commit's runs is unfinished.
+- Evidence is kept for a project's newest 50 runs and raw output for its newest 10, trimmed as a run starts.
+- `.fun-ci/console.log` keeps its newest half once it is over 1 MB.
+- A daily or weekly job you deleted goes two weeks after its last run, with its worktree and its runs, once no checkout of the repository and no local branch has its script.
+
+By hand, `fun-ci prune --leftovers` also gives the database file's free space back, once a quarter of the file is free and nothing runs. The daily cleanup never does, since that holds the database for its whole length.
+
 ## Watching: the console
 
 ```bash
 fun-ci console
 ```
 
-The console shows where each branch stands, one row per branch under its project's name: a mark for each stage (lint, the build, the fast suite and the slow suite, named in a legend at the top of the table), what happened (`the fast suite failed after 1.4s`) and when. What needs you comes first, in one deep block; passed rows stay pale. It holds the twenty branches whose newest run changed last, so a failure on a branch nobody touches any more leaves it in time. Above them is a picture that tells you what is happening without reading a word.
+The console shows where each branch stands, one row per branch under its project's name: a mark for each stage (lint, the build, the fast suite and the slow suite, named in a legend at the top of the table), its outcome (`the fast suite failed after 1.4s`) and its time. The rows that need you come first, in one deep block; passed rows stay pale. It holds the twenty branches whose newest run changed last, so a failure on a branch nobody touches any more leaves it in time. Above them is a picture that shows the state of your runs without a word to read.
 
 ![The console's table on a busy board: a legend naming lint, the build, the fast suite and the slow suite over their columns of marks, three projects, a failed branch that conflicts with main in a deep red card, a timeout, a running branch and two pale passed ones](docs/screenshots/table.png)
 
@@ -109,7 +135,7 @@ Five minutes after the latest run finished, the header goes quiet: a starry nigh
 |---|---|
 | ![A fire in a stone hearth, with a green lamp in the corner](docs/screenshots/quiet-fireplace.png) | ![A moonlit island with a palm, with a red lamp in the corner](docs/screenshots/quiet-island.png) |
 
-The daily and weekly jobs have a section of their own under the last project: each job's name, how often it runs, its mark, what its last run did on which branch and commit, and when it is due again (`passed on main 3a1f9c2 · due in 14h`), or that it runs on your next commit. When none of them failed or runs, the section folds into one pale line.
+The daily and weekly jobs have a section of their own under the last project: each job's name, how often it runs, its mark, its last run's outcome with its branch and commit, and when it is due again (`passed on main 3a1f9c2 · due in 14h`), or that it runs on your next commit. When none of them failed or runs, the section folds into one pale line.
 
 ![The daily and weekly jobs under the table: soak failed a day ago on wip/foo, with a red stripe, mutation running for over an hour, with a blue one, deps-audit passed and due again in 14 hours, and lint-deep due on the next commit](docs/screenshots/jobs.png)
 
@@ -132,7 +158,7 @@ A branch you gave up on, or a job you already know is failing, can keep the top 
 
 ![Hiding rows in the console: h on spike/old-cache, a branch that failed three days ago, asks whether to snooze it until its next run or ignore it until shown again; ignored, it leaves the table. h on the failing soak job snoozes it. a then shows both again, pale: spike/old-cache ignored, soak snoozed until its next run](docs/screenshots/hiding.webp)
 
-Hiding changes only what your console shows. The branch and the job still run, and `fun-ci jobs`, `status` and `why` report them as before, so an agent waiting on a commit sees everything.
+Hiding changes only your console's rows. The branch and the job still run, and `fun-ci jobs`, `status` and `why` report them as before, so an agent waiting on a commit sees everything.
 
 ## Asking: commands for agents and scripts
 
@@ -174,7 +200,7 @@ fast failed:
 fun-ci why 2330979 fast
 ```
 
-`why` prints how the stage ended, each failure with its whole message and its own output, what the extractors picked out of the output and the log files, and anything that went wrong collecting it. `why --raw` prints the whole output. Every command takes `--json`.
+`why` prints how the stage ended, each failure with its whole message and its own output, the extractors' excerpts of the output and the log files, and any problem collecting them. `why --raw` prints the whole output. Every command takes `--json`.
 
 ```
 $ fun-ci why 2330979 fast
@@ -202,7 +228,7 @@ The whole output: fun-ci why 2330979 fast --raw
 
 ### Where your commit stands against the trunk
 
-Each run also checks whether its commit would merge cleanly with your trunk: `trunk:` in `.fun-ci/config` if you name one, otherwise your remote's default branch. `status` and `wait` print where it stands, and for a conflict, the files and what to do about it:
+Each run also checks whether its commit would merge cleanly with your trunk: `trunk:` in `.fun-ci/config` if you name one, otherwise your remote's default branch. `status` and `wait` print its state, and for a conflict, the files and the fix:
 
 ```
 $ fun-ci status
@@ -221,9 +247,9 @@ A conflict is not a failure, so that run still exits 0. An agent that should int
 
 fun-ci fetches the trunk itself, at most every five minutes, into a ref of its own (`refs/fun-ci/trunk/...`), so your `origin/main` and `git status` are left as they were. The first fetch says so. `trunk_fetch: false` in `.fun-ci/config` stops it, `trunk_fetch: 30m` spaces it out, and `trunk: none` turns the check off. A trunk fetched over an hour ago, or whose last fetch failed, is marked STALE wherever it is shown.
 
-### What fun-ci keeps when a stage fails
+### The evidence of a failed stage
 
-With no configuration, fun-ci runs the presets for the tools your project has when a failure shows them. There are presets for the test runners, compilers, linters and type checkers of every stack `fun-ci init` knows, and for JSON logs from logstash-logback-encoder, ECS, pino and structlog; [docs/stacks.md](docs/stacks.md#presets) lists each one with what it picks out and when it runs. Each preset is checked against the recorded output of a real failing run of its tool. `fun-ci check` lists the ones that apply to your project.
+With no configuration, fun-ci runs the presets for the tools your project has when a failure shows them. There are presets for the test runners, compilers, linters and type checkers of every stack `fun-ci init` knows, and for JSON logs from logstash-logback-encoder, ECS, pino and structlog; [docs/stacks.md](docs/stacks.md#presets) lists each one with the excerpts it takes and when it runs. Each preset is checked against the recorded output of a real failing run of its tool. `fun-ci check` lists the ones that apply to your project.
 
 To keep more, add entries under `evidence:` in `.fun-ci/config`:
 
@@ -233,7 +259,7 @@ evidence:
     fast:
       - use: junit-files         # each failure in the JUnit XML the stage wrote,
         paths: [build/test-results/test/*.xml]   # as file, line, test and message
-      - use: log-file            # what the stage wrote to it, and only that
+      - use: log-file            # the stage's own lines in it, and only those
         path: log/test.log
         grep: ["ERROR"]
         context: 5
@@ -244,7 +270,7 @@ evidence:
         on: overrun
 ```
 
-Beside the entries, `evidence:` takes a few settings: `budget: 5` gives the extractors five seconds rather than two, `detect: false` stops fun-ci choosing presets from what the output shows, `skip: [rspec]` leaves out the presets named, `mask:` adds patterns of your own to mask, and `masking: false` turns masking off.
+Beside the entries, `evidence:` takes a few settings: `budget: 5` gives the extractors five seconds rather than two, `detect: false` stops fun-ci choosing presets by reading the output, `skip: [rspec]` leaves out the presets named, `mask:` adds patterns of your own to mask, and `masking: false` turns masking off.
 
 `fun-ci extract fast --output saved.log` runs a stage's extractors against a saved output (`fun-ci why --raw > saved.log`), so you can try an entry without making a commit. A mistake under `evidence:` never stops a pipeline: `fun-ci check` reports it and `fun-ci why` names it.
 
@@ -270,7 +296,7 @@ fun-ci cancel --job <name>                      Stop a job's run; it runs again 
 fun-ci events [--follow]                        The runs' events as JSON lines
 fun-ci extract <stage> --output <file>          Try a stage's extractors on a saved output
 fun-ci trigger <commit> <branch>                Run the whole pipeline in the foreground
-fun-ci trigger --background <commit> <branch>   Start the pipeline in the background (what post-commit runs)
+fun-ci trigger --background <commit> <branch>   Start the pipeline in the background (the post-commit hook's command)
 fun-ci prune [--dry-run]                        Remove fun-ci's worktrees and other entries for this project when no pipeline is running, or only list them
 fun-ci prune --leftovers [--dry-run]            Remove fun-ci's leftovers on this machine, or only list them
 fun-ci prune --leftovers --daily                The same, at most once a day (the command a background run starts)
