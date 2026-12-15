@@ -7,7 +7,6 @@ rust-version = "1.88"
 description = "Terminal renderer for the fun-ci console: the dashboard of a local CI"
 license = "MIT"
 repository = "https://github.com/beatmadsen/fun-ci"
-homepage = "https://github.com/beatmadsen/fun-ci"
 readme = "README.md"
 keywords = ["ci", "tui", "terminal", "dashboard", "testing"]
 categories = ["command-line-utilities", "development-tools::testing"]
