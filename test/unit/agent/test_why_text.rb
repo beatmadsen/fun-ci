@@ -64,6 +64,13 @@ class TestWhyText < Minitest::Test
     assert_equal ["", "Facts:", "  alongside: slow"], lines(stage("failed", kept: { evidence: evidence })).drop(2)
   end
 
+  def test_should_say_why_a_stage_never_ran_in_a_line_of_its_own
+    evidence = '{"facts":[{"name":"not run","value":"its worktree couldn\'t be checked out","extractor":"fun-ci"}]}'
+
+    assert_equal ["", "It didn't run: its worktree couldn't be checked out"],
+                 lines(stage("failed", kept: { evidence: evidence })).drop(2)
+  end
+
   def test_should_say_the_evidence_of_a_failed_stage_was_pruned
     assert_equal ["Its evidence is no longer kept: fun-ci keeps it for a project's 50 newest runs."],
                  lines(stage("failed", kept: { pruned: true })).drop(2)

@@ -115,7 +115,14 @@ class TestJobRun < Minitest::Test
     @worktrees.fail_with("git checkout: no such commit")
     run_job
 
-    assert_includes latest[:evidence], "git checkout: no such commit"
+    assert_equal FunCi::Evidence::Document.unrun("its worktree couldn't be checked out: git checkout: no such commit"),
+                 FunCi::Evidence::Document.from_json(latest[:evidence])
+  end
+
+  def test_should_keep_what_went_wrong_running_the_job_as_evidence_it_couldn_t_collect
+    run_job(runner: ->(_command) { raise IOError, "the pipe broke" })
+
+    assert_equal FunCi::Evidence::Document.broken("the pipe broke"), FunCi::Evidence::Document.from_json(latest[:evidence])
   end
 
   def test_should_let_go_of_the_job_s_lock_once_it_has_run

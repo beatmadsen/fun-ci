@@ -11,6 +11,8 @@ module FunCi
 
     class Document
       TAIL_TITLE = "The output's last lines"
+      # The fact a stage that never ran keeps, its value saying why.
+      NOT_RUN = "not run"
 
       # A document as fun-ci kept it; a list it doesn't have is empty.
       def self.from_json(text)
@@ -37,12 +39,21 @@ module FunCi
             problems: [{ extractor: "fun-ci", message: "couldn't collect the evidence: #{message}" }])
       end
 
+      # The evidence of a stage that never ran: why it couldn't, as its fact.
+      def self.unrun(reason)
+        new(chosen: [], facts: [{ name: NOT_RUN, value: reason, extractor: "fun-ci" }], failures: [], excerpts: [],
+            problems: [])
+      end
+
       # The evidence of a row an older fun-ci kept: the output's tail, and the
       # failures its stage's reports named.
       def self.legacy(tail:, failures:)
         new(chosen: [], facts: [], failures: failures.map { |failure| failure.merge(extractor: "test-reports") },
             excerpts: tail ? [tail_excerpt(tail)] : [], problems: [])
       end
+
+      # Why its stage never ran, or nil when it ran.
+      def unrun_reason = facts.find { |fact| fact[:name] == NOT_RUN }&.fetch(:value)
 
       # The output's last lines as output-tail kept them, or nil.
       def tail

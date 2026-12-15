@@ -7,6 +7,7 @@ require_relative "trigger_command"
 require_relative "slot_run"
 require_relative "slow_turns"
 require_relative "worktrees"
+require_relative "no_slot"
 require_relative "repository_record"
 require_relative "stale_pipeline_canceller"
 require_relative "workspaces"
@@ -37,8 +38,7 @@ module FunCi
         return unknown_commit unless full
 
         @commit = @commit.with(sha: full)
-        start_run(config)
-        checking_the_trunk { run_in(workspace.acquire(@commit.sha)) }
+        run_for(config)
       end
 
       # The background launcher swaps in a fresh recorder after forking, so
@@ -52,6 +52,17 @@ module FunCi
       def recorder = @seams.recorder
       # Runs are kept under the full SHA, whatever revision named the commit.
       def full_sha = @commit.sha == NULL_SHA ? NULL_SHA : @seams.commit_resolver.call(@commit.sha)
+
+      # A run without a slot records its stages failed once the trunk check is
+      # recorded, so its verdict is the last thing written of it.
+      def run_for(config)
+        start_run(config)
+        checking_the_trunk { run_in(slot) }
+      rescue NoSlot => e
+        e.settle(recorder, @io.stderr, @commit.sha)
+      end
+
+      def slot = NoSlot.unless_refused { workspace.acquire(@commit.sha) }
 
       def workspace = @seams.workspace || Workspaces.for(@project, @commit.sha)
       def branch = Persistence::Branch.new(project: @project, name: @commit.branch)

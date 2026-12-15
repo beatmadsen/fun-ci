@@ -68,6 +68,19 @@ class TestStatusTextEvidence < Minitest::Test
     assert_equal ["fast failed:", "  ERROR boom"], evidence(fast: ["failed", nil, [], evidence])
   end
 
+  def test_should_say_why_a_stage_that_never_ran_didn_t
+    evidence = '{"facts":[{"name":"not run","value":"its worktree couldn\'t be checked out","extractor":"fun-ci"}]}'
+
+    assert_equal ["lint failed:", "  didn't run: its worktree couldn't be checked out"],
+                 evidence(lint: ["failed", nil, [], evidence])
+  end
+
+  def test_should_leave_the_problems_collecting_the_evidence_out
+    evidence = '{"problems":[{"extractor":"nosuch","message":"unknown extractor"}]}'
+
+    assert_equal ["lint failed:"], evidence(lint: ["failed", nil, [], evidence])
+  end
+
   def test_should_end_with_the_why_command_for_the_stage_that_decided
     assert_equal "fun-ci why 3f9c2ab fast", evidence(deciding: "fast", fast: %W[failed boom\n]).last
   end

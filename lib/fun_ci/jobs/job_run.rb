@@ -6,6 +6,7 @@ require_relative "site"
 require_relative "../persistence/job_runs"
 require_relative "../persistence/job_recorder"
 require_relative "../pipeline/stage_execution"
+require_relative "../pipeline/no_slot"
 require_relative "../pipeline/trigger_params"
 require_relative "../evidence/document"
 
@@ -66,13 +67,21 @@ module FunCi
         runs.wait_until(id, at)
       end
 
+      # A job whose worktree git or the disk refused never ran; anything else
+      # that stops it is evidence fun-ci couldn't collect.
       def execute(slot, id)
-        recorder.started_by(id, Process.pid, budget: budget)
-        @site.worktrees.check_out(slot.path, @commit.sha)
+        started(slot, id)
         execution(slot).run(@job.stage, command(slot.path), recorder, id)
         id
+      rescue Pipeline::NoSlot => e
+        failed(id, Evidence::Document.unrun(e.reason))
       rescue StandardError => e
-        failed(id, e.message)
+        failed(id, Evidence::Document.broken(e.message))
+      end
+
+      def started(slot, id)
+        recorder.started_by(id, Process.pid, budget: budget)
+        Pipeline::NoSlot.unless_refused { @site.worktrees.check_out(slot.path, @commit.sha) }
       end
 
       # The script holds the job's lock too, so the job reads as alive while
@@ -95,8 +104,8 @@ module FunCi
 
       # Whatever stopped the run, so it isn't left running: a run left running
       # is only found dead once its lock is free, and then says nothing of why.
-      def failed(id, problem)
-        recorder.keep_evidence(id, Evidence::Document.broken(problem))
+      def failed(id, evidence)
+        recorder.keep_evidence(id, evidence)
         recorder.end_stage(id, "failed")
         id
       end

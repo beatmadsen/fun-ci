@@ -1,18 +1,24 @@
 # frozen_string_literal: true
 
+require_relative "../evidence/document"
+
 module FunCi
   module Agent
-    # A stage's evidence as text: its facts, its failures, each with its whole
-    # message, each excerpt under its title, each naming the extractor that
-    # found it, then the problems extractors had.
+    # A stage's evidence as text: why it never ran, if it didn't, its other
+    # facts, its failures, each with its whole message, each excerpt under its
+    # title, each naming the extractor that found it, then the problems
+    # extractors had.
     module EvidenceText
       def self.lines(document)
-        facts(document.facts) + failures(document.failures) +
+        unrun(document.unrun_reason) + facts(document.facts) + failures(document.failures) +
           document.excerpts.flat_map { |excerpt| excerpt(excerpt) } + problems(document.problems)
       end
 
+      def self.unrun(reason) = reason ? ["", "It didn't run: #{reason}"] : []
+
       def self.facts(facts)
-        facts.empty? ? [] : ["", "Facts:", *facts.map { |fact| "  #{fact[:name]}: #{fact[:value]}" }]
+        shown = facts.reject { |fact| fact[:name] == Evidence::Document::NOT_RUN }
+        shown.empty? ? [] : ["", "Facts:", *shown.map { |fact| "  #{fact[:name]}: #{fact[:value]}" }]
       end
 
       def self.problems(problems)
@@ -40,7 +46,7 @@ module FunCi
         place = excerpt[:location] == "output" ? "" : " (#{excerpt[:location]})"
         ["", "#{excerpt[:title]}#{place}, from #{excerpt[:extractor]}:", *excerpt[:lines].map { |line| "  #{line}" }]
       end
-      private_class_method :facts, :problems, :failures, :failure, :own_output, :indented, :excerpt
+      private_class_method :unrun, :facts, :problems, :failures, :failure, :own_output, :indented, :excerpt
     end
   end
 end

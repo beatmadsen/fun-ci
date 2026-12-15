@@ -4,8 +4,8 @@ module FunCi
   module Agent
     # Why a needed stage failed, as the short text `status` and `wait` print
     # (acceptance-tests.md, AT-9.6, AT-10.17), drawn from its evidence: for an
-    # overrun, what it was running; then the failures, or else the first
-    # excerpt, or else the output's last lines.
+    # overrun, what it was running; for a stage that never ran, why; then the
+    # failures, or else the first excerpt, or else the output's last lines.
     module Digest
       HEADINGS = { "failed" => "failed", "over_budget" => "ran over budget" }.freeze
       LINES = 20
@@ -19,7 +19,13 @@ module FunCi
 
       def self.of(stage)
         evidence = stage.evidence
-        [heading(stage, evidence), *(evidence.failures.any? ? failure_lines(evidence.failures) : excerpt(evidence))]
+        [heading(stage, evidence), *unrun(evidence),
+         *(evidence.failures.any? ? failure_lines(evidence.failures) : excerpt(evidence))]
+      end
+
+      def self.unrun(evidence)
+        reason = evidence.unrun_reason
+        reason ? ["  didn't run: #{reason}"] : []
       end
 
       def self.heading(stage, evidence)
@@ -43,7 +49,7 @@ module FunCi
         lines = first ? first[:lines].first(LINES) : evidence.excerpts.flat_map { |e| e[:lines] }.last(LINES)
         lines.map { |line| "  #{line}" }
       end
-      private_class_method :of, :heading, :failure_lines, :place, :excerpt
+      private_class_method :of, :unrun, :heading, :failure_lines, :place, :excerpt
     end
   end
 end

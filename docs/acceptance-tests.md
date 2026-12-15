@@ -205,6 +205,27 @@ leads a session of its own.
 Node's detached children do, is stopped with it, and a child forked as the
 group was killed is killed too.
 
+### 1.19 A slot git refuses is made again, and a run whose worktree still can't be checked out fails
+**Given** a slot git refuses to check the commit out in, as a git killed part
+way through leaves one with its index locked (`index.lock`)
+**When** `fun-ci trigger` takes it
+**Then** the slot is made again, once, and the run goes on in it as in a slot
+made the first time (AT-1.14)
+
+**Given** a slot git can't check the commit out in even made again (a
+worktree folder it may not write, a full disk, a commit whose objects are
+gone)
+**When** `fun-ci trigger` takes it, in the foreground or in the background
+**Then** lint and build are recorded failed without running, each with git's
+message as its evidence (a fact named `not run`), so the run fails as after
+any failed lint or build, `fun-ci status` and `fun-ci why` each say on a line
+of its own that the stage didn't run and why, and no process is named; no
+stage script runs and no slow suite starts
+**And** the trigger prints one line on stderr saying the run failed and
+naming git's message, with no backtrace, and exits non-zero
+**And** the slot's lock is free, and the check against the trunk is recorded
+before the stages are.
+
 ## 2. Protocol and golden corpus (still Ruby-only)
 
 ### 2.1 ConsoleSession separates state from rendering

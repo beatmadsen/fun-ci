@@ -216,6 +216,23 @@ same problem if you switch branches while it runs.
   survive, which keeps the 30 s build budget realistic), runs the stages there,
   and releases the slot when the **last** stage — normally the background slow
   suite — finishes.
+- **A run whose slot git or the disk refuses fails where the slot is
+  taken.** A worktree folder git may not write, or a full disk, fails the
+  checkout, and the slot made again (below) fails too. The pool lets the slot go, and `Trigger` turns the error into a
+  `NoSlot`, which records lint and build failed without running, each with
+  git's message as its evidence: a fact named `not run`
+  (`Evidence::Document.unrun`), which `status` and `why` print on a line of
+  its own and `why --json` keeps among the facts, as it keeps a dead
+  stage's `ended`. A job whose checkout fails is recorded the same way. The
+  run's status follows from those rows as from any. It clears the trigger's pid and prints one line on stderr. In
+  the background that is the stderr the hook's fork inherited, and a closed
+  one doesn't stop the recording. The trunk check is recorded first, as the
+  rescue sits outside it. *Rejected:* recording the run cancelled, which
+  shows a row nothing needs and so hides a stuck slot that fails every later
+  run, where a failed one makes `why` explain it and `status` exit as for a
+  failed run; a status of its own (a schema change); and leaving the run for
+  the dead-trigger check, which showed it waiting until another command
+  read it.
 - **A worktree just made gives lint and build the slow suite's budget once.**
   It has none of those caches, so its first lint and build measure fun-ci's
   doing, not the project. `Worktrees#check_out` says whether it made the
@@ -233,14 +250,24 @@ same problem if you switch branches while it runs.
   into a folder that isn't empty. `Worktrees#check_out` reads the slot's
   `.git` (`WorktreeLink`) and, when it names no entry git has, removes what
   is there (`FolderTree`: each folder in it made writable, no link followed)
-  and adds the worktree, a cold one. The slot's lock, which the caller
-  holds, keeps every other run out meanwhile. fun-ci's own removal
-  (`Leftovers::Git`) makes the folders writable and removes the worktree's
-  contents before git runs, its `.git` last, so a removal cut short leaves a
-  slot still known as fun-ci's by its `.git`, which the next cleanup finishes;
+  and adds the worktree, a cold one. It does the same, once, when git
+  refuses the checkout in a slot whose `.git` is sound: a git killed part
+  way through (fun-ci's checkout, or one a stage ran there) leaves
+  `index.lock` in the slot's entry, and every later checkout there fails on
+  it. With the folder gone, `git worktree add --force` drops the old entry,
+  the lock with it, and adds the worktree under the same name, so no second
+  entry is left. Only when that fails too does the error reach the run. The
+  slot's lock, which the caller holds, keeps every other run out meanwhile.
+  fun-ci's own removal (`Leftovers::Git`) makes the folders writable and
+  removes the worktree's contents before git runs, its `.git` last, so a
+  removal cut short leaves a slot still known as fun-ci's by its `.git`,
+  which the next cleanup finishes;
   it counts the worktree removed only once the folder is gone. A slot beyond
   the pool left with no `.git` and something in it, by anything else, is no
   entry fun-ci knows as its own, so it stays until removed by hand.
+  *Rejected:* removing `index.lock` alone, which mends that one refusal and
+  none of the others a killed git can leave, where the remake mends any the
+  repository itself doesn't cause.
 - **Outputs a project names under `clean:` go when a slot moves off its line
   of history.** A slot's ignored files are only as right as its last run's
   commit: a branch's build left outputs the trunk's next run then tested

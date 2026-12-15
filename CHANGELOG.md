@@ -81,9 +81,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   error until the folder was deleted by hand. git leaves a worktree that way
   when it meets a read-only folder in it, such as Go's module cache, or when
   its removal is killed part way.
+- A run handed a slot that git refuses to check out in, as a git that died
+  leaves one with its index locked, makes the worktree again and runs.
+  Before, every later run in that slot failed until `index.lock` was removed
+  by hand.
 - `fun-ci prune` and `fun-ci prune --leftovers` remove a worktree holding a
   read-only folder. Before, the removal failed, or `--leftovers` counted the
   worktree removed while the folder stayed.
+- A run whose worktree git can't check out, because the disk is full or git
+  may not write there, fails: its lint and build are recorded failed without
+  running, `fun-ci status` and `fun-ci why` say they didn't run and give
+  git's message, and `fun-ci trigger` says why in one line on stderr and
+  exits 1. It used to print a backtrace and leave the run waiting until
+  another command found its trigger gone. A daily or weekly job whose
+  worktree can't be checked out likewise says it didn't run, where it used to
+  say fun-ci couldn't collect its evidence.
 - A commit keeps its latest check against the trunk alone. Every run checked
   each other branch's head against a new trunk tip and added a row for it, so
   a head that stayed on the board collected a row for every tip the trunk

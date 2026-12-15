@@ -55,10 +55,26 @@ module FunCi
       # made them. Answers whether the slot is cold: a worktree it made, which
       # has no caches, or one it cleaned. A slot that is no worktree git can
       # check out in, as git's removal stopped part way leaves one, it makes
-      # again. The caller holds the slot's lock (WorktreePool, Jobs::Locks).
+      # again; so it does, once, a slot git refused to check out in, as a git
+      # that died leaves one with its index locked, and raises GitError when
+      # that fails too. The caller holds the slot's lock (WorktreePool,
+      # Jobs::Locks).
       def check_out(path, sha, clean: [])
         return remake(path, sha).then { true } unless WorktreeLink.new(path).working?
 
+        reused(path, sha, clean)
+      end
+
+      private
+
+      # The slot checked out where it is, or made again when git refuses.
+      def reused(path, sha, clean)
+        checked_out_cold?(path, sha, clean)
+      rescue GitError
+        remake(path, sha).then { true }
+      end
+
+      def checked_out_cold?(path, sha, clean)
         moved_off = clean.any? && !descends?(path, sha)
         git(path, "checkout", "--detach", "--force", sha)
         git(path, "clean", "-fd")
@@ -68,8 +84,6 @@ module FunCi
         true
       end
 
-      private
-
       # Whether +sha+ descends from the commit checked out at +path+.
       def descends?(path, sha)
         last = git(path, "rev-parse", "HEAD").strip
@@ -78,7 +92,8 @@ module FunCi
       end
 
       # Whatever is at the path goes, read-only folders too, before git adds
-      # the worktree there.
+      # the worktree there. git drops its own entry for a worktree whose
+      # folder is gone, index.lock and all, and reuses the entry's name.
       def remake(path, sha)
         FolderTree.new(path).remove
         add(path, sha)
