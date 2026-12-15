@@ -47,7 +47,7 @@ class TestCliCommandHelp < Minitest::Test
   end
 
   def test_should_give_every_command_a_usage
-    assert_equal (FunCi::Cli::ROUTES.keys + FunCi::Cli::AGENT_COMMANDS).sort,
+    assert_equal FunCi::Cli::COMMANDS.keys.sort,
                  FunCi::CliCommandHelp::USAGES.keys.sort
   end
 

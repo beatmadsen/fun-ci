@@ -111,7 +111,7 @@ class TestCliHelp < Minitest::Test
   def test_help_lists_all_commands
     stdout = StringIO.new
     FunCi::Cli.run(["--help"], io: FunCi::Pipeline::Io.new(stdout: stdout))
-    (FunCi::Cli::ROUTES.keys + FunCi::Cli::AGENT_COMMANDS).each do |cmd|
+    FunCi::Cli::COMMANDS.each_key do |cmd|
       assert_match(/^  #{cmd} /, stdout.string, "Help should list '#{cmd}'")
     end
   end

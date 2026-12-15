@@ -3,22 +3,19 @@
 require_relative "../fun_ci"
 require_relative "cli_help"
 require_relative "cli_command_help"
+require_relative "command_handler"
 require_relative "pipeline/trigger_params"
 require_relative "persistence/state_dir"
-require_relative "setup/commands"
 
 module FunCi
   class Cli
-    ROUTES = {
-      "trigger" => :run_trigger,
-      "console" => :run_console,
-      "init" => :run_init,
-      "install-hooks" => :run_install_hooks,
-      "check" => :run_check,
-      "prune" => :run_prune,
-      "extract" => :run_extract
+    # Each command, and the CommandHandler method that runs it.
+    COMMANDS = {
+      "trigger" => :trigger, "console" => :console, "init" => :init, "install-hooks" => :install_hooks,
+      "check" => :check, "prune" => :prune, "extract" => :extract,
+      "status" => :agent, "runs" => :agent, "wait" => :agent, "events" => :agent, "why" => :agent,
+      "jobs" => :agent, "cancel" => :agent
     }.freeze
-    AGENT_COMMANDS = %w[status runs wait events why jobs cancel].freeze
 
     def self.default_db_dir = Persistence::StateDir.path(ENV)
 
@@ -33,91 +30,25 @@ module FunCi
     end
 
     def run(args)
-      subcommand = args.first
-      return CliHelp.help(@io.stdout) if %w[-h --help].include?(subcommand)
-      return CliHelp.version(@io.stdout) if subcommand == "--version"
+      name, *rest = args
+      return CliHelp.help(@io.stdout) if %w[-h --help].include?(name)
+      return CliHelp.version(@io.stdout) if name == "--version"
+      return unknown_command(name) unless COMMANDS.key?(name)
+      return CliCommandHelp.help(@io.stdout, name) if CliCommandHelp.asked?(rest)
 
-      return unknown_command(subcommand) unless ROUTES.key?(subcommand) || AGENT_COMMANDS.include?(subcommand)
-      return CliCommandHelp.help(@io.stdout, subcommand) if CliCommandHelp.asked?(args.drop(1))
-
-      dispatch(subcommand, args.drop(1))
+      dispatch(name, rest)
     end
 
     private
 
-    def dispatch(subcommand, args)
-      return @handlers[subcommand].call(args) if @handlers.key?(subcommand)
-      return run_agent(subcommand, args) if AGENT_COMMANDS.include?(subcommand)
+    def dispatch(name, args)
+      return @handlers[name].call(args) if @handlers.key?(name)
 
-      send(ROUTES[subcommand], args)
+      CommandHandler.new(name, io: @io, db_dir: @db_dir).public_send(COMMANDS.fetch(name), args)
     end
 
-    def run_trigger(args)
-      require_relative "pipeline/trigger"
-      require_relative "persistence/pipeline_recorder"
-      db = setup_db
-      recorder = Persistence::DbRecorder.new(db)
-      Pipeline::Trigger.run_from_args(args, io: @io, recorder: recorder)
-    end
-
-    # Only `console` needs the renderer, so only it fails without one.
-    def run_console(_args)
-      require_relative "console/launcher"
-      require_relative "console/renderer_lookup"
-      launch_console(Console::RendererLookup.default.path)
-    rescue Console::RendererLookup::Missing => e
-      @io.stderr.puts e.message
-      1
-    end
-
-    def launch_console(renderer)
-      db = setup_db
-      Console::Launcher.run(renderer: renderer, db: db, project_dir: Dir.pwd, stderr: @io.stderr)
-    ensure
-      db&.close
-    end
-
-    # The mutation lane loads all of lib/ before it mutates, so it can't see
-    # a lazy require go missing (here and in run_prune); the process tests
-    # that run these commands load the files unmutated.
-    def run_agent(name, args)
-      require_relative "agent/commands" # mutineer:disable-line statement_removal
-      db = setup_db
-      Agent::Commands.run(name, args, agent_context(db))
-    ensure
-      db&.close
-    end
-
-    def agent_context(db)
-      Agent::Context.new(db: db, git: Agent::Git.new(Dir.pwd), io: @io, clock: Agent::SystemClock.new,
-                         pipeline: Agent::LivePipeline.new(Dir.pwd), trunk: Trunk::Local.new(Dir.pwd))
-    end
-
-    def run_init(args) = setup_commands.init(args)
-    def run_install_hooks(args) = setup_commands.install_hooks(args)
-    def run_check(args) = setup_commands.check(args)
-    def setup_commands = Setup::Commands.new(Dir.pwd, @io.stdout)
-
-    def run_extract(args)
-      require_relative "evidence/extract_command"
-      Evidence::ExtractCommand.new(Dir.pwd, @io).run(args)
-    end
-
-    def run_prune(args)
-      require_relative "leftovers/prune_command" # mutineer:disable-line statement_removal
-      Leftovers::PruneCommand.new(io: @io, state_dir: @db_dir, project_dir: Dir.pwd).run(args)
-    end
-
-    def setup_db
-      Persistence::StateDir.prepare(@db_dir)
-      db_path = File.join(@db_dir, "db.sqlite3")
-      db = Persistence::Database.connection(db_path)
-      Persistence::Database.migrate!(db)
-      db
-    end
-
-    def unknown_command(subcommand)
-      @io.stderr.puts "fun-ci: unknown command '#{subcommand}'", "" if subcommand
+    def unknown_command(name)
+      @io.stderr.puts "fun-ci: unknown command '#{name}'", "" if name
       @io.stderr.puts "Usage: fun-ci <command> [options]", "", "Run 'fun-ci --help' for available commands."
       1
     end
