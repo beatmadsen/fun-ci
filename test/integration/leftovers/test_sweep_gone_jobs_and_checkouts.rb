@@ -40,6 +40,21 @@ class TestSweepGoneJobsAndCheckouts < Minitest::Test
     assert_equal listed, sweep.removed.sum(&:bytes)
   end
 
+  def test_should_leave_no_job_run_of_a_checkout_the_gone_checkouts_take
+    sweep
+
+    assert_equal 0, db.get_first_value("SELECT COUNT(*) FROM job_runs")
+  end
+
+  def test_should_leave_no_job_run_of_a_gone_checkout_used_within_the_week
+    stamp = (NOW - (3 * 86_400)).utc.iso8601
+    db.execute("INSERT INTO pipeline_runs (project_path, status, created_at, updated_at) VALUES (?, 'completed', ?, ?)",
+               [gone_checkout, stamp, stamp])
+    sweep
+
+    assert_equal 0, db.get_first_value("SELECT COUNT(*) FROM job_runs")
+  end
+
   private
 
   def kinds = [GoneJobsWithGit.new(git: git_with), FunCi::Leftovers::Kinds::GoneCheckouts]

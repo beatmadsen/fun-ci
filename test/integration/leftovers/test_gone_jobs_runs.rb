@@ -78,6 +78,26 @@ class TestGoneJobsRuns < Minitest::Test
     assert_equal 1, db.get_first_value("SELECT COUNT(*) FROM job_runs")
   end
 
+  def test_should_not_count_the_raw_output_of_a_run_the_gone_checkouts_take_in_its_size
+    lock = job_lock("loading-each-file-first", taken_at: THREE_WEEKS_AGO)
+    repository_run("loading-each-file-first", project: gone_checkout, at: THREE_WEEKS_AGO)
+    raw_outputs.write(db.last_insert_row_id, "output of a run in a checkout that is gone\n")
+
+    assert_equal File.lstat(lock).blocks * 512, leftovers(git_with).first.bytes
+  end
+
+  # Kinds::GoneCheckouts leaves a checkout with an unfinished run, so its job runs go with the job.
+  def test_should_remove_a_run_of_a_gone_checkout_with_an_unfinished_run
+    job_lock("loading-each-file-first", taken_at: THREE_WEEKS_AGO)
+    repository_run("loading-each-file-first", project: gone_checkout, at: THREE_WEEKS_AGO)
+    db.execute("INSERT INTO pipeline_runs (project_path, status, created_at) VALUES (?, 'running', ?)",
+               [gone_checkout, THREE_WEEKS_AGO.utc.iso8601])
+
+    remove_the_listed(git_with)
+
+    assert_equal 0, db.get_first_value("SELECT COUNT(*) FROM job_runs")
+  end
+
   # A worktree of the user's moved away, which git still lists among the checkouts.
   def test_should_leave_a_hidden_row_of_a_checkout_the_gone_checkouts_take
     job_lock("loading-each-file-first", taken_at: THREE_WEEKS_AGO)
