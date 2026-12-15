@@ -29,12 +29,47 @@ class TestFetchEnding < Minitest::Test
     def self.open = new(*IO.pipe, *IO.pipe)
   end
 
+  # An output that takes what the fetch printed only once released, as the
+  # reading of a pipe does that has not yet caught up with its shell.
+  class SlowOutput
+    def initialize(released)
+      @released = released
+      @text = +""
+    end
+
+    def <<(chunk)
+      @released.pop
+      @text << chunk
+      self
+    end
+
+    def text = @text.dup
+  end
+
+  # A launch that releases the slow output when asked how long the reading
+  # may take to drain: the only point FetchEnding waits for the reading.
+  class DrainReleasingLaunch < RUNNER::Launch
+    def initialize(released:, **given)
+      @released = released
+      super(**given)
+    end
+
+    def drain
+      @released << :go
+      super
+    end
+  end
+
   def setup
+    @released = Queue.new
     @group_ends = GroupEnds.new
     @pipes = Pipes.open
   end
 
-  def teardown = [@pipes.prints, @pipes.says].each { |io| io.close unless io.closed? }
+  def teardown
+    @released << :go
+    [@pipes.prints, @pipes.says].each { |io| io.close unless io.closed? }
+  end
 
   def test_should_give_the_exit_code_the_shell_said
     assert_equal 128, ending_after("fatal: no remote\n", "128\n").code
@@ -42,6 +77,12 @@ class TestFetchEnding < Minitest::Test
 
   def test_should_keep_what_the_fetch_printed_before_its_shell_said
     assert_equal "fatal: no remote\n", ending_after("fatal: no remote\n", "128\n").output
+  end
+
+  def test_should_keep_what_the_fetch_prints_while_its_reader_is_still_reading_as_the_shell_says
+    ended = ending_after("fatal: no remote\n", "128\n", slow_launch)
+
+    assert_equal "fatal: no remote\n", ended.output
   end
 
   def test_should_end_what_is_left_of_the_group_once_the_shell_said
@@ -75,9 +116,9 @@ class TestFetchEnding < Minitest::Test
   private
 
   # The fetch printed, its shell said, and both pipes closed.
-  def ending_after(printed, said)
+  def ending_after(printed, said, launch = launch_with_group_ends)
     [[@pipes.prints, printed], [@pipes.says, said]].each { |io, text| io.write(text) && io.close }
-    ending(RUNNER::BUDGET)
+    ending(RUNNER::BUDGET, launch)
   end
 
   # The fetch's output closed, its shell silent, the deadline passed.
@@ -86,8 +127,14 @@ class TestFetchEnding < Minitest::Test
     ending(NEVER)
   end
 
-  def ending(timer)
-    launch = RUNNER::Launch.new(group_end: @group_ends, drain: 5)
+  # Its reader takes the output only when the launch is asked its drain.
+  def slow_launch
+    DrainReleasingLaunch.new(released: @released, output: SlowOutput.new(@released), group_end: @group_ends, drain: 5)
+  end
+
+  def launch_with_group_ends = RUNNER::Launch.new(group_end: @group_ends, drain: 5)
+
+  def ending(timer, launch = launch_with_group_ends)
     started = RUNNER::Started.new(leader: Leader.new(pid: SHELL), reader: @pipes.printed)
     begun = FunCi::Trunk::Fetch::Begun.new(started: started, status: @pipes.status)
     FunCi::Trunk::FetchEnding.new(launch, timer).call(begun, 5)
