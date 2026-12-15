@@ -71,6 +71,17 @@ class TestProjectPrune < Minitest::Test
     assert_path_exists @project.fixture.within("worktrees/slot-0")
   end
 
+  # A bare repository holding its worktrees, one of which is named fun-ci.
+  def test_should_leave_the_files_of_a_checkout_at_the_older_folder_s_place
+    lock = File.join(@project.repository, "fun-ci", "jobs", "Gemfile.lock")
+    FileUtils.mkdir_p(File.dirname(lock))
+    File.write(lock, "")
+    File.write(File.join(@project.repository, "fun-ci", ".git"), "gitdir: #{@project.repository}/worktrees/fun-ci\n")
+    prune
+
+    assert File.exist?(lock)
+  end
+
   private
 
   def prune(dry_run: false, git: @project.git, **)

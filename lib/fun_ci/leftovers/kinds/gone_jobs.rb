@@ -25,12 +25,13 @@ module FunCi
       class GoneJobs
         UNTAKEN_FOR = 2 * Gone::WEEK
 
-        # git: Leftovers::Git, which lists the checkouts and the branches' jobs, and removes worktrees.
-        def initialize(machine, git: Git.new(machine.state_dir))
+        # git: Leftovers::Git, which lists the checkouts and the branches' jobs, and removes worktrees;
+        # disk: the filesystem Gone.path? reads.
+        def initialize(machine, git: Git.new(machine.state_dir), disk: LocalDisk)
           @machine = machine
           @entries = OwnEntries.new(machine.state_dir)
           @git = git
-          @gone = GoneCheckouts.new(machine)
+          @gone = GoneCheckouts.new(machine, disk: disk)
         end
 
         # Each listed at its worktree, or at its lock where no worktree is left.

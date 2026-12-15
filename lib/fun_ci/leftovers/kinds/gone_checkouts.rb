@@ -11,13 +11,13 @@ module FunCi
     module Kinds
       # The rows of a checkout that is gone and unused for a week
       # (acceptance-tests.md, AT-14.15), with their raw output: one leftover
-      # per checkout, named by its path. A checkout under a mount root may
-      # only be on a disk that is away, so it is never gone (Gone.path?).
+      # per checkout, named by its path. A checkout that may be on a disk that
+      # is away, or that can't be read, is never gone (Gone.path?).
       class GoneCheckouts
-        # exist: whether a path exists; batch: the rows to a transaction.
-        def initialize(machine, exist: File.method(:exist?), batch: Persistence::CheckoutRows::BATCH)
+        # disk: the filesystem Gone.path? reads; batch: the rows to a transaction.
+        def initialize(machine, disk: LocalDisk, batch: Persistence::CheckoutRows::BATCH)
           @machine = machine
-          @exist = exist
+          @disk = disk
           @batch = batch
         end
 
@@ -29,10 +29,10 @@ module FunCi
         end
 
         # Whether the checkout is gone, and unused for a week.
-        def takes?(path) = Gone.path?(path, exist: @exist) && !rows(path).in_use?(unused_since)
+        def takes?(path) = Gone.path?(path, disk: @disk) && !rows(path).in_use?(unused_since)
 
         def remove(leftover)
-          return :in_use unless Gone.path?(leftover.path, exist: @exist)
+          return :in_use unless Gone.path?(leftover.path, disk: @disk)
 
           rows(leftover.path).delete(older_than: unused_since)
         end

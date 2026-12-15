@@ -26,15 +26,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   use as a cache or anything fun-ci didn't make.
 - `fun-ci prune --leftovers` removes the rows of a checkout that is gone, with
   its raw output, once nothing of it has run for a week and none of its runs is
-  unfinished (a checkout under `/Volumes`, `/media`, `/run/media` or `/mnt` may
-  only be on a disk that is away, so it stays), and raw output files whose
-  stage or job run is gone.
+  unfinished, and raw output files whose stage or job run is gone. A checkout
+  that may be on a disk that is away (under `/Volumes`, `/media`, `/run/media`
+  or `/mnt`, or under an empty folder) stays, and so does one fun-ci can't
+  read.
 - `fun-ci prune --leftovers` takes the folder of a repository that is gone,
   and a project folder that holds no worktree, once nothing in it has been
   used for a week. It removes only fun-ci's entries there: anything of the
-  project's stays, and so do the folders holding it. A repository under
-  `/Volumes`, `/media`, `/run/media` or `/mnt` is not gone while its disk is
-  away.
+  project's stays, and so do the folders holding it. A repository that may be
+  on a disk that is away (under `/Volumes`, `/media`, `/run/media` or `/mnt`,
+  or under an empty folder) is not gone, nor is one fun-ci can't read.
 - `fun-ci prune --leftovers` removes a checkout's final runs beyond its newest
   1,000 (a commit's runs together, and never a run of one of the 20 branches
   the console shows), with their trunk checks and hidden branches, and the
@@ -47,7 +48,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   only another branch still has stays.
 - `fun-ci prune --leftovers` removes fun-ci's own entries from the `fun-ci/`
   folder that fun-ci before 2.4 kept in a repository's git directory, and the
-  folder once it is empty. The dry run lists it by its full path.
+  folder once it is empty. The dry run lists it by its full path. A worktree
+  named `fun-ci` in that place, in a bare repository that holds its
+  worktrees, is yours, and neither `prune` command touches it.
 - Once a day, a background run cleans up fun-ci's leftovers on its own, after
   its stages: `fun-ci prune --leftovers --daily`, which starts no removal after
   a minute and is stopped after five. The first comes a day after the state is

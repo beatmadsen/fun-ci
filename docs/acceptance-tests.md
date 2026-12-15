@@ -1425,7 +1425,11 @@ nothing in it used for a week
 their folders, its locks under the protocol of 14.1, and the folder itself
 unless an entry fun-ci didn't make stays
 **And** a repository under `/Volumes`, `/media`, `/run/media` or `/mnt` is not
-gone while it is missing, since its disk may be away
+gone while it is missing, since its disk may be away, nor one whose nearest
+existing folder is empty or a link that leads nowhere, since that may be where
+its disk mounts
+**And** a repository whose path stat can't answer for (no permission, a stale
+network handle), or whose nearest existing folder can't be listed, is not gone
 **And** a repository that moved is a new one, with a folder of its own; the
 old folder goes as a gone repository's.
 
@@ -1433,7 +1437,10 @@ old folder goes as a gone repository's.
 **Given** a repository whose git directory holds `fun-ci/`, with worktrees or
 only lock files
 **Then** its worktrees are leftovers, each removed with git's entry for it,
-and so are its locks and folders.
+and so are its locks and folders
+**And** a `fun-ci` there that is a link, or a checkout with a `.git` at its top
+(a bare repository holding a worktree named `fun-ci`), is not fun-ci's: neither
+`prune --leftovers` nor plain `prune` lists it or touches anything in it.
 
 ### 14.15 Every row of a checkout gone and unused for a week is a leftover, with its raw output
 **Given** a checkout's path that no longer exists, whose newest run, job run
@@ -1441,8 +1448,8 @@ and trunk check are more than a week old
 **Then** the dry run lists the checkout once, with counts of its rows, and
 the cleanup removes its runs and their stages, trunk checks, trunk fetch
 claims, job runs, hidden branches and hidden jobs, with their raw output
-**And** not while one of its runs or job runs is unfinished, not under a
-mount root (14.13), and not when its newest run, job run or trunk check is
+**And** not while one of its runs or job runs is unfinished, not while it may be on a disk that is away or stat can't answer
+for it (14.13), and not when its newest run, job run or trunk check is
 from the last week.
 
 ### 14.16 Raw output whose row is gone is a leftover

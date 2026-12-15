@@ -2,6 +2,7 @@
 
 require_relative "git"
 require_relative "kinds/legacy_folders"
+require_relative "legacy_place"
 require_relative "trace"
 
 module FunCi
@@ -38,11 +39,14 @@ module FunCi
 
       def worktree?(path) = Trace.named_commons(File.join(path, ".git")).include?(Git.real(@repository))
 
-      def root = File.join(@repository, Kinds::LegacyFolders::NAME)
+      def root = LegacyPlace.path(@repository)
 
       def directory?(path) = File.lstat(path).directory?
 
+      # None where the folder at the place is not fun-ci's (LegacyPlace).
       def children(dir)
+        return [] unless LegacyPlace.fun_ci_s?(@repository)
+
         Dir.children(File.join(root, dir)).sort
       rescue Errno::ENOENT, Errno::ENOTDIR
         []

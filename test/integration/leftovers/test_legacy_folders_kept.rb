@@ -70,4 +70,40 @@ class TestLegacyFoldersKept < Minitest::Test
 
     assert File.exist?(lock)
   end
+
+  # A bare repository holding its worktrees, one of which is named fun-ci.
+  def test_should_not_list_a_checkout_at_the_old_folder_s_place
+    write(".git")
+    write("jobs/Gemfile.lock")
+
+    assert_empty kind.leftovers
+  end
+
+  def test_should_leave_the_files_of_a_checkout_at_the_old_folder_s_place
+    write(".git")
+    lock = write("jobs/Gemfile.lock")
+
+    kind.remove_folder(@repository)
+
+    assert File.exist?(lock)
+  end
+
+  def test_should_leave_a_listed_folder_that_became_a_checkout
+    lock = write("jobs/soak.lock")
+    listed = kind.leftovers.first
+    write(".git")
+
+    assert_equal [:in_use, true], [kind.remove(listed), File.exist?(lock)]
+  end
+
+  def test_should_leave_the_files_a_link_at_the_old_folder_s_place_leads_to
+    lock = File.join(@tmp, "elsewhere", "jobs", "Gemfile.lock")
+    FileUtils.mkdir_p(File.dirname(lock))
+    File.write(lock, "")
+    File.symlink(File.join(@tmp, "elsewhere"), File.join(@repository, "fun-ci"))
+
+    kind.remove_folder(@repository)
+
+    assert File.exist?(lock)
+  end
 end

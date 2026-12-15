@@ -20,11 +20,11 @@ module FunCi
         KEEP = 1000
         SUFFIX = ": old runs"
 
-        # keep: the final runs a checkout keeps; exist: whether a path exists.
-        def initialize(machine, keep: KEEP, exist: File.method(:exist?), batch: Persistence::OldRuns::BATCH)
+        # keep: the final runs a checkout keeps; disk: the filesystem Gone.path? reads.
+        def initialize(machine, keep: KEEP, disk: LocalDisk, batch: Persistence::OldRuns::BATCH)
           @machine = machine
           @keep = keep
-          @gone = GoneCheckouts.new(machine, exist: exist)
+          @gone = GoneCheckouts.new(machine, disk: disk)
           @batch = batch
         end
 

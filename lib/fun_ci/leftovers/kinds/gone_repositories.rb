@@ -15,10 +15,10 @@ module FunCi
       # go as folders, since git's entries for them went with the repository.
       # A folder traced to no repository is never this kind's.
       class GoneRepositories
-        # exist: whether a path exists, as Gone.path? takes it.
-        def initialize(machine, exist: File.method(:exist?))
+        # disk: the filesystem Gone.path? reads.
+        def initialize(machine, disk: LocalDisk)
           @machine = machine
-          @exist = exist
+          @disk = disk
         end
 
         def leftovers
@@ -43,7 +43,7 @@ module FunCi
         # unused for a week; nil otherwise.
         def gone_repository(inventory)
           repository = Trace.repository(inventory.folder)
-          return nil unless repository && Gone.path?(repository, exist: @exist)
+          return nil unless repository && Gone.path?(repository, disk: @disk)
 
           repository if inventory.unused_for_a_week?(@machine.now)
         end

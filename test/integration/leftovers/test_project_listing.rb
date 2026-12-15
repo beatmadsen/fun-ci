@@ -67,6 +67,16 @@ class TestProjectListing < Minitest::Test
     assert_equal [FunCi::Leftovers::ProjectListing::NOTHING], lines
   end
 
+  # A bare repository holding its worktrees, one of which is named fun-ci.
+  def test_should_not_list_a_checkout_at_the_older_folder_s_place
+    lock = File.join(@repository, "fun-ci", "jobs", "Gemfile.lock")
+    FileUtils.mkdir_p(File.dirname(lock))
+    File.write(lock, "")
+    File.write(File.join(@repository, "fun-ci", ".git"), "gitdir: #{@repository}/worktrees/fun-ci\n")
+
+    assert_equal [FunCi::Leftovers::ProjectListing::NOTHING], lines
+  end
+
   def test_should_not_list_what_is_the_project_s
     @project.worktree("worktrees/slot-0")
     @project.file("worktrees/notes.txt", changed: NOW)

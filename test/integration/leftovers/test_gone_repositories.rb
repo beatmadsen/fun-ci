@@ -11,7 +11,6 @@ class TestGoneRepositories < Minitest::Test
   NOW = Time.new(2026, 12, 14, 12, 0, 0)
   EIGHT_DAYS_AGO = NOW - (8 * 86_400)
   AN_HOUR_AGO = NOW - 3600
-  MISSING = ->(_path) { false }
 
   def setup
     @state = Dir.mktmpdir("state")
@@ -45,7 +44,7 @@ class TestGoneRepositories < Minitest::Test
     @folder = folder_for("/Volumes/disk/app/.git")
     FileUtils.rm_rf(folder_for(@repository).path)
 
-    assert_empty leftovers(exist: MISSING)
+    assert_empty leftovers
   end
 
   def test_should_not_list_a_folder_used_within_the_week
@@ -84,10 +83,10 @@ class TestGoneRepositories < Minitest::Test
     folder
   end
 
-  def kind(exist: File.method(:exist?))
+  def kind
     machine = FunCi::Leftovers::Machine.new(state_dir: @state, db: nil, now: NOW)
-    FunCi::Leftovers::Kinds::GoneRepositories.new(machine, exist: exist)
+    FunCi::Leftovers::Kinds::GoneRepositories.new(machine)
   end
 
-  def leftovers(exist: File.method(:exist?)) = kind(exist: exist).leftovers
+  def leftovers = kind.leftovers
 end

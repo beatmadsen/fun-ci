@@ -3,6 +3,7 @@
 require_relative "../folder_leftover"
 require_relative "../git"
 require_relative "../leftover"
+require_relative "../legacy_place"
 require_relative "../own_entries"
 require_relative "../size"
 require_relative "../trace"
@@ -18,7 +19,7 @@ module FunCi
       # its lock. Only those entries go, and the folders once empty: anything
       # else in it stays, with the folders holding it.
       class LegacyFolders
-        NAME = "fun-ci"
+        NAME = LegacyPlace::NAME
         # Each folder of fun-ci's in it, and the names it gave the entries there.
         ENTRIES = { "worktrees" => OwnEntries::SLOT, "jobs" => Jobs::Folders::NAME }.freeze
         REASON = "the folder of fun-ci before 2.4, which nothing uses"
@@ -34,25 +35,32 @@ module FunCi
         # of fun-ci's that is empty. Its size is that of fun-ci's entries.
         def leftovers
           repositories = @entries.project_folders.filter_map { |folder| Trace.repository(folder) }.uniq
-          repositories.select { |repository| directory?(File.join(repository, NAME)) }.filter_map do |repository|
+          repositories.select { |repository| LegacyPlace.fun_ci_s?(repository) }.filter_map do |repository|
             leftover(repository, own_entries(repository))
           end
         end
 
-        def remove(leftover) = remove_folder(File.dirname(leftover.path))
+        # :in_use when the place holds something else since the listing.
+        def remove(leftover)
+          repository = File.dirname(leftover.path)
+          LegacyPlace.fun_ci_s?(repository) ? remove_own(repository) : :in_use
+        end
 
         # Removes fun-ci's entries in the repository's folder, each under its
         # lock (made for one that has none), then its folders from the deepest
-        # up; :in_use when a lock someone holds stays.
-        def remove_folder(repository)
+        # up; :in_use when a lock someone holds stays. A checkout or a link at
+        # the folder's place is not fun-ci's, and nothing in it is touched.
+        def remove_folder(repository) = LegacyPlace.fun_ci_s?(repository) ? remove_own(repository) : :removed
+
+        private
+
+        def remove_own(repository)
           root = File.join(repository, NAME)
           locks = ENTRIES.flat_map { |dir, name| guarded_locks(File.join(root, dir), name) }
           held = locks.reject { |lock| freed?(lock, repository) }
           [*ENTRIES.keys.map { |dir| File.join(root, dir) }, root].each { |dir| Dir.rmdir(dir) if emptied?(dir) }
           held.empty? ? :removed : :in_use
         end
-
-        private
 
         def leftover(repository, own)
           root = File.join(repository, NAME)

@@ -92,7 +92,10 @@ module GoneJobsKit
 
   def db = @db
 
-  def kind(git, now: NOW) = FunCi::Leftovers::Kinds::GoneJobs.new(machine(now), git: git)
-  def leftovers(git, now: NOW) = kind(git, now: now).leftovers
+  def kind(git, now: NOW, disk: FunCi::Leftovers::LocalDisk)
+    FunCi::Leftovers::Kinds::GoneJobs.new(machine(now), git: git, disk: disk)
+  end
+
+  def leftovers(git, now: NOW, disk: FunCi::Leftovers::LocalDisk) = kind(git, now: now, disk: disk).leftovers
   def machine(now) = FunCi::Leftovers::Machine.new(state_dir: state, db: db, now: now)
 end

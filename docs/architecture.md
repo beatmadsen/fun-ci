@@ -642,7 +642,7 @@ holds every kind the catalogue walks to a `Kinds::<Name>` in this table.
 | A job's worktree and lock | `projects/*/jobs/<name>`, `<name>.lock` | cached | its job in no checkout and no branch, untaken two weeks; its repository gone | `Kinds::GoneJobs`; `Kinds::GoneRepositories`; `fun-ci prune` |
 | A branch's turn files | `projects/*/slow/<16 hex>.lock`, `slow/<16 hex>/` | cached | no slow suite of the branch for a day | `Kinds::BranchTurns`; `fun-ci prune` |
 | A waiting slow suite's ticket | `slow/<16 hex>/<place>-<id>.lock` | scoped (the waiting slow suite) | its wait ends; its process died | `Pipeline::TurnQueue`; `Kinds::BranchTurns` |
-| Folders of fun-ci before 2.4 | `<git common dir>/fun-ci/` | none: left over since 2.4 | found | `Kinds::LegacyFolders`; `fun-ci prune` |
+| Folders of fun-ci before 2.4 | `<git common dir>/fun-ci/`, a folder with no `.git` at its top | none: left over since 2.4 | found | `Kinds::LegacyFolders`; `fun-ci prune` |
 | git's entry for a fun-ci worktree | `<git common dir>/worktrees/<id>` | cached, with its worktree | its worktree removed | `git worktree remove` as fun-ci removes the worktree; git's own prune for a moved repository's |
 | The fetched trunk tip | `refs/fun-ci/trunk/<remote>/<branch>` | cached | with the repository (left: one per trunk ever configured) | none |
 | A merge check's objects | `Dir.mktmpdir("fun-ci-merge")`, temp folder | scoped (the check) | the check ends | `Trunk::Git`; the OS for a killed process's |
@@ -714,16 +714,24 @@ files.
   against that path and its real path. A 2.5.0 folder holding only locks stays
   untraced until its repository's next run writes the record; meanwhile it can
   only go as a folder with no worktree (`Kinds::BareFolders`).
-- **A path is gone when it doesn't exist, isn't under `/Volumes`, `/media`,
-  `/run/media` or `/mnt`, and nothing kept of it was used for a week.** A disk
-  that isn't mounted leaves its repositories missing, so the mount roots keep
-  them, and the week keeps a checkout moved away and back. For a folder, used
+- **A path is gone when stat says it doesn't exist, it isn't under
+  `/Volumes`, `/media`, `/run/media` or `/mnt`, the nearest path above it
+  that exists is a folder with entries, not a link, and nothing kept of it
+  was used for a week.** A disk that isn't mounted leaves its repositories
+  missing: under the mount roots, under the empty folder it mounts on
+  elsewhere, or behind a link that leads nowhere for now, so each of those
+  keeps them. Any other answer from stat (no permission, a stale network
+  handle, an I/O error) or a nearest folder that can't be listed means
+  fun-ci can't tell, and what it can't tell is never gone (`Gone.path?`,
+  through the `Leftovers::LocalDisk` port). The week keeps a checkout moved away
+  and back. For a folder, used
   means the newest change among its lock files, queue folders and record (the
   pool and the jobs stamp a lock as they take it). For a checkout's rows, it
   means its newest run, job run or trunk check. A repository that moved is a
   new one to fun-ci, with a new digest and a new folder; its old folder goes
   as a gone repository's, a week after its last use. *Revisit if* people keep
-  repositories on disks mounted elsewhere, which look gone while away.
+  repositories on a disk mounted inside a folder that holds other entries,
+  which looks gone while away.
 - **The leftovers are a catalogue of kinds, walked in one order**:
   `StageFolders`, `DeadRuns`, `GoneRepositories`, `BareFolders`,
   `BranchTurns`, `SlotsBeyondPool`, `GoneJobs`, `LegacyFolders`,
@@ -746,6 +754,10 @@ files.
   machine.** Plain `prune` removes this project's worktrees, refused while one
   is held, and now also fun-ci's other entries in its folder (locks, waiting
   marks, turn files, the record) and its old `.git/fun-ci/`, and only those.
+  `<git common dir>/fun-ci` is fun-ci's old folder only while it is a folder,
+  not a link, with no `.git` at its top (`Leftovers::LegacyPlace`): a bare
+  repository that holds its worktrees may hold one named `fun-ci` there, and
+  neither command lists or touches anything in it.
   It removes each worktree with `git worktree remove`, not
   `git worktree prune`, which would also drop the user's own entries for
   worktrees on a disk that isn't mounted. `prune --leftovers` takes every
