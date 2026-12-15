@@ -10,6 +10,11 @@ require "fun_ci/pipeline/worktrees"
 class TestOwnEntries < Minitest::Test
   REPOSITORY = "/code/app/.git"
 
+  # The filesystem, but for one path that is gone as it is stat-ed.
+  DiskLosing = Struct.new(:path) do
+    def lstat(asked) = asked == path ? raise(Errno::ENOENT, asked) : File.lstat(asked)
+  end
+
   def setup
     @state = Dir.mktmpdir("state")
     @folder = File.join(@state, "projects", FunCi::Pipeline::Worktrees.folder_name(REPOSITORY))
@@ -69,6 +74,13 @@ class TestOwnEntries < Minitest::Test
     FileUtils.touch(File.join(queue, "notes.lock"))
 
     assert_empty entries.tickets(queue)
+  end
+
+  def test_should_leave_out_a_project_folder_that_goes_between_the_listing_and_the_stat
+    worktree("worktrees/slot-0", REPOSITORY)
+    gone = FunCi::Leftovers::OwnEntries.new(@state, disk: DiskLosing.new(@folder))
+
+    assert_empty gone.project_folders
   end
 
   private

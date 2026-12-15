@@ -3,6 +3,7 @@
 require_relative "../jobs/folders"
 require_relative "../pipeline/stage_dir_owner"
 require_relative "../pipeline/turn_queue"
+require_relative "local_disk"
 require_relative "trace"
 
 module FunCi
@@ -16,8 +17,10 @@ module FunCi
       SLOT = /\Aslot-\d+\z/
       TURN = /\A\h{16}(?:\.lock)?\z/
 
-      def initialize(state_dir)
+      # disk: the filesystem's lstat, a port tests replace.
+      def initialize(state_dir, disk: LocalDisk)
         @state_dir = state_dir
+        @disk = disk
       end
 
       def project_folders
@@ -60,7 +63,7 @@ module FunCi
       def directory?(path) = lstat(path)&.directory?
 
       def lstat(path)
-        File.lstat(path)
+        @disk.lstat(path)
       rescue Errno::ENOENT
         nil
       end

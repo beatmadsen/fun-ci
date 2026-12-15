@@ -2,7 +2,7 @@
 
 module FunCi
   module Leftovers
-    # The filesystem as Gone and LegacyPlace read it, a port tests replace;
+    # The filesystem as Gone, LegacyPlace and OwnEntries read it, a port tests replace;
     # each call may raise SystemCallError.
     module LocalDisk
       def self.stat(path) = File.stat(path)
