@@ -3,6 +3,7 @@
 require "fileutils"
 require "open3"
 require_relative "../jobs/folders"
+require_relative "../pipeline/folder_tree"
 require_relative "../pipeline/git_environment"
 
 module FunCi
@@ -41,14 +42,16 @@ module FunCi
       end
 
       # Removes one of fun-ci's worktrees with git's entry for it, or, when git
-      # has no entry for the path, the folder. Raises Error on any other path,
-      # before running git.
+      # has no entry for the path, the folder, read-only folders in it too.
+      # Raises Error on any other path, before running git or changing a
+      # thing, and when the worktree is still there afterwards.
       def remove_worktree(repository, path)
         target = Git.real(path)
         raise Error, "#{path} is not one of fun-ci's worktrees, so it stays" unless fun_ci_s?(repository, target)
 
-        known = worktrees(repository).include?(target)
-        known ? git(repository, "worktree", "remove", "--force", target) : FileUtils.rm_rf(target)
+        tree = Pipeline::FolderTree.new(target)
+        remove_tree(repository, tree, target)
+        raise Error, "#{path} is still there after its removal" if tree.there?
       end
 
       # The path with every link resolved, as git records a worktree's; the
@@ -62,6 +65,18 @@ module FunCi
       end
 
       private
+
+      # git removes a worktree it knows only once its folders are writable.
+      # The worktree's contents go first and its .git last, so a removal cut
+      # short leaves a worktree still known as fun-ci's by its .git.
+      def remove_tree(repository, tree, target)
+        tree.open_up
+        tree.remove_all_but(".git")
+        known = worktrees(repository).include?(target)
+        known ? git(repository, "worktree", "remove", "--force", target) : tree.remove
+      rescue SystemCallError => e
+        raise Error, "#{target}: #{e.message}"
+      end
 
       def head_jobs(repository, sha)
         paths = git(repository, "ls-tree", "--name-only", sha, *JOB_FOLDERS).lines.map(&:chomp)

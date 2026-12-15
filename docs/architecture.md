@@ -225,6 +225,22 @@ same problem if you switch branches while it runs.
   since nothing else raises it; were budgets ever set per project, that
   would need a flag of its own. *Rejected:* a warm-up command, a step people
   forget; and no budget at all, which would let a hang hold the push.
+- **A slot git can't check out in is made again.** git's removal of a
+  worktree stops part way when a folder in it is read-only (Go's module
+  cache) or when it is killed, as the daily cleanup is at five minutes; it
+  can leave the folder with no `.git`, or with one naming an entry git has
+  already dropped, and git then neither checks out there nor adds a worktree
+  into a folder that isn't empty. `Worktrees#check_out` reads the slot's
+  `.git` (`WorktreeLink`) and, when it names no entry git has, removes what
+  is there (`FolderTree`: each folder in it made writable, no link followed)
+  and adds the worktree, a cold one. The slot's lock, which the caller
+  holds, keeps every other run out meanwhile. fun-ci's own removal
+  (`Leftovers::Git`) makes the folders writable and removes the worktree's
+  contents before git runs, its `.git` last, so a removal cut short leaves a
+  slot still known as fun-ci's by its `.git`, which the next cleanup finishes;
+  it counts the worktree removed only once the folder is gone. A slot beyond
+  the pool left with no `.git` and something in it, by anything else, is no
+  entry fun-ci knows as its own, so it stays until removed by hand.
 - **Outputs a project names under `clean:` go when a slot moves off its line
   of history.** A slot's ignored files are only as right as its last run's
   commit: a branch's build left outputs the trunk's next run then tested

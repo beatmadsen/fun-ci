@@ -2,7 +2,9 @@
 
 require "open3"
 require "digest"
+require_relative "folder_tree"
 require_relative "git_environment"
+require_relative "worktree_link"
 require_relative "../persistence/state_dir"
 
 module FunCi
@@ -51,9 +53,11 @@ module FunCi
       # except under the +clean+ paths when +sha+ doesn't descend from the
       # slot's last commit: those are outputs only as right as the commit that
       # made them. Answers whether the slot is cold: a worktree it made, which
-      # has no caches, or one it cleaned.
+      # has no caches, or one it cleaned. A slot that is no worktree git can
+      # check out in, as git's removal stopped part way leaves one, it makes
+      # again. The caller holds the slot's lock (WorktreePool, Jobs::Locks).
       def check_out(path, sha, clean: [])
-        return add(path, sha).then { true } unless File.exist?(File.join(path, ".git"))
+        return remake(path, sha).then { true } unless WorktreeLink.new(path).working?
 
         moved_off = clean.any? && !descends?(path, sha)
         git(path, "checkout", "--detach", "--force", sha)
@@ -71,6 +75,13 @@ module FunCi
         last = git(path, "rev-parse", "HEAD").strip
         _, status = Open3.capture2e(GitEnvironment::CLEAN, "git", "merge-base", "--is-ancestor", last, sha, chdir: path)
         status.success?
+      end
+
+      # Whatever is at the path goes, read-only folders too, before git adds
+      # the worktree there.
+      def remake(path, sha)
+        FolderTree.new(path).remove
+        add(path, sha)
       end
 
       def add(path, sha) = git(@project_root, "worktree", "add", "--detach", "--force", path, sha)

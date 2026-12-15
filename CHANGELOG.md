@@ -76,6 +76,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   unless it is in a session of its own.
 
 ### Fixed
+- A run handed a slot whose worktree was left half removed now makes the
+  worktree again and runs. Before, every run in that slot failed with a git
+  error until the folder was deleted by hand. git leaves a worktree that way
+  when it meets a read-only folder in it, such as Go's module cache, or when
+  its removal is killed part way.
+- `fun-ci prune` and `fun-ci prune --leftovers` remove a worktree holding a
+  read-only folder. Before, the removal failed, or `--leftovers` counted the
+  worktree removed while the folder stayed.
 - A commit keeps its latest check against the trunk alone. Every run checked
   each other branch's head against a new trunk tip and added a row for it, so
   a head that stayed on the board collected a row for every tip the trunk

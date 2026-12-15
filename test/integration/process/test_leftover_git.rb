@@ -23,6 +23,7 @@ class TestLeftoverGit < Minitest::Test
   end
 
   def teardown
+    FileUtils.chmod_R("u+w", @state)
     FileUtils.rm_rf(@state)
     @repo.remove
   end
@@ -32,6 +33,19 @@ class TestLeftoverGit < Minitest::Test
   end
 
   def test_should_remove_a_slot_with_git_s_entry_for_it_and_keep_the_hand_added_worktree_s
+    git.remove_worktree(repository, @slot)
+
+    listed = @repo.git("worktree", "list", "--porcelain").scan(/^worktree (.+)$/).flatten
+    assert_equal [false, [File.realpath(@repo.dir), File.realpath(@review)]], [File.exist?(@slot), listed]
+  end
+
+  # git alone fails on a read-only folder (a Go module cache), yet drops its entry.
+  # Root is denied nothing, so this measures only where tests don't run as
+  # root: macOS, and ci.yml's ubuntu-latest job (no container); not
+  # script/ci-matrix.sh's Docker.
+  def test_should_remove_a_slot_holding_a_read_only_folder_with_git_s_entry_for_it
+    FileUtils.mkdir_p(File.join(@slot, "cache", "mod"))
+    File.chmod(0o555, File.join(@slot, "cache"))
     git.remove_worktree(repository, @slot)
 
     listed = @repo.git("worktree", "list", "--porcelain").scan(/^worktree (.+)$/).flatten
