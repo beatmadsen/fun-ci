@@ -13,6 +13,8 @@ class TestStalePipelineCanceller < Minitest::Test
 
   RUN = FunCi::Persistence::PipelineRun
   STAGE = FunCi::Persistence::StageJob
+  # The runs' trigger, which started an hour before them; a run holding no slot is alive while it lives.
+  TRIGGER = FunCi::Evidence::ProcessTable::Row.new(pid: 100, ppid: 1, pgid: 100, seconds: 3600, command: "ruby")
 
   def setup
     setup_test_db
@@ -123,7 +125,7 @@ class TestStalePipelineCanceller < Minitest::Test
   end
 
   def cancel(killer: ->(signal, pid) { @signals << [signal, pid] })
-    canceller = FunCi::Pipeline::RunCanceller.new(killer: killer)
+    canceller = FunCi::Pipeline::RunCanceller.new(killer: killer, process_table: -> { [TRIGGER] })
     main = FunCi::Persistence::Branch.new(project: "/project", name: "main")
     FunCi::Pipeline::StalePipelineCanceller.new(db: @db, branch: main, stdout: @stdout, run_canceller: canceller)
                                            .cancel(new_commit_hash: "def5678")

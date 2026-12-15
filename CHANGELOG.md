@@ -71,6 +71,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   stage began, or between stages), is recorded cancelled. The console's poll
   and the agent commands do it, as they do for a slow suite. Before, such a
   stage stayed `running` for weeks.
+- Cancelling a run that never got a worktree slot no longer signals its
+  trigger's process id once that process is gone. The run is recorded
+  cancelled, and nothing is signalled unless `ps` shows the id still held by a
+  process that started before the run was recorded. Before, a newer commit
+  could kill whichever process had been given that id since.
 
 ## [2.5.0] - 2026-11-11
 

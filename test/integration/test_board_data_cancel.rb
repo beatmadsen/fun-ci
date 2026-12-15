@@ -11,6 +11,8 @@ class TestBoardDataCancel < Minitest::Test
 
   RUN = FunCi::Persistence::PipelineRun
   JOB = FunCi::Persistence::StageJob
+  # The run's trigger, which started an hour before it; a run holding no slot is alive while it lives.
+  TRIGGER = FunCi::Evidence::ProcessTable::Row.new(pid: 100, ppid: 1, pgid: 100, seconds: 3600, command: "ruby")
 
   def setup
     setup_test_db
@@ -67,6 +69,6 @@ class TestBoardDataCancel < Minitest::Test
     FunCi::Pipeline::RunCanceller.new(killer: lambda do |signal, pid|
       @signals << [signal, pid]
       raise Errno::EPERM if pid == refused
-    end, process_table: -> { [] })
+    end, process_table: -> { [TRIGGER] })
   end
 end

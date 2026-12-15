@@ -19,10 +19,7 @@ class TestRunCancellerLateStages < Minitest::Test
 
   def setup
     setup_test_db
-    @run_id = RUN.create(@db, commit_hash: "abc1234", branch: "main", project_path: "/project")
-    RUN.update_status(@db, @run_id, "running")
-    RUN.store_trigger_pid(@db, @run_id, TRIGGER)
-    RUN.store_pid(@db, @run_id, SLOW_SUITE)
+    @run_id = slow_suite_run
     @slow = running_stage("slow")
     @sent = []
   end
@@ -57,12 +54,22 @@ class TestRunCancellerLateStages < Minitest::Test
     JOB.store_pid(@db, @slow, 500)
     looked = FunCi::Persistence::ActiveRuns.with_id(@db, @run_id).first.with(stage_groups: [])
     FunCi::Pipeline::RunCanceller.new(killer: ->(*sent) { @sent << sent }, slot_held: ->(_lock) { false })
-                                 .cancel(@db, looked.with(slot_lock: "/slot-0.lock"))
+                                 .cancel(@db, looked)
 
     assert_empty @sent
   end
 
   private
+
+  # A run whose forked slow suite runs in the slot it holds.
+  def slow_suite_run
+    RUN.create(@db, commit_hash: "abc1234", branch: "main", project_path: "/project").tap do |id|
+      RUN.update_status(@db, id, "running")
+      RUN.store_trigger_pid(@db, id, TRIGGER)
+      RUN.store_pid(@db, id, SLOW_SUITE)
+      RUN.store_slot_lock(@db, id, "/slot-0.lock")
+    end
+  end
 
   def running_stage(stage)
     JOB.create(@db, pipeline_run_id: @run_id, stage: stage).tap { |job| JOB.update_status(@db, job, "running") }

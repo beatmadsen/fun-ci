@@ -4,13 +4,14 @@ require_relative "../test_helper"
 require "fun_ci/pipeline/dead_triggers"
 require "fun_ci/persistence/unfinished_runs"
 
-# A pid a newer process took is told by the process table, for a run older
-# than an hour only (acceptance-tests.md, AT-14.7).
+# A pid a newer process took is told by the process table: among the runs
+# the console polls, for a run older than an hour only (acceptance-tests.md,
+# AT-14.7); for a cancel, at any age (own?).
 class TestDeadTriggers < Minitest::Test
   NOW = Time.at(1_800_000_000)
   PID = 4242
   HOUR = 3600
-  SLACK = 60
+  SLACK = 5
   LIVING = ->(_pid) { true }
   DeadTriggers = FunCi::Pipeline::DeadTriggers
 
@@ -48,6 +49,18 @@ class TestDeadTriggers < Minitest::Test
     assert_empty among([run], started_after_run: SLACK)
   end
 
+  def test_should_count_as_replaced_a_trigger_pid_a_process_started_6_s_after_the_run_holds_at_any_age
+    run = run_recorded(10)
+
+    refute DeadTriggers.own?(run, [started(run, 6)], NOW)
+  end
+
+  def test_should_count_as_the_trigger_a_process_that_started_4_s_after_the_run_was_recorded
+    run = run_recorded(10)
+
+    assert DeadTriggers.own?(run, [started(run, 4)], NOW)
+  end
+
   def test_should_count_a_pid_that_is_not_running_as_gone_for_a_young_run
     run = run_recorded(5)
 
@@ -62,8 +75,13 @@ class TestDeadTriggers < Minitest::Test
   end
 
   def among(runs, started_after_run:)
-    started = runs.first.created_at + started_after_run
-    row = FunCi::Evidence::ProcessTable::Row.new(pid: PID, ppid: 1, pgid: PID, seconds: NOW - started, command: "ruby")
+    row = started(runs.first, started_after_run)
     DeadTriggers.new(alive: LIVING, process_table: -> { [row] }).among(runs, NOW)
+  end
+
+  # The trigger's pid, held by a process that started this many seconds after the run was recorded.
+  def started(run, seconds_after_run)
+    started = run.created_at + seconds_after_run
+    FunCi::Evidence::ProcessTable::Row.new(pid: PID, ppid: 1, pgid: PID, seconds: NOW - started, command: "ruby")
   end
 end

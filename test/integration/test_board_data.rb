@@ -100,7 +100,8 @@ class TestBoardData < Minitest::Test
 
   def test_should_cancel_a_run
     run_id = FunCi::Persistence::PipelineRun.create(@db, commit_hash: "abc1234", branch: "main")
-    board = FunCi::Console::BoardData.new(@db)
+    canceller = FunCi::Pipeline::RunCanceller.new(process_table: -> { [] })
+    board = FunCi::Console::BoardData.new(@db, seams: FunCi::Console::BoardSeams.new(run_canceller: canceller))
     board.cancel_run(run_id)
     run = board.runs.find { |r| r[:id] == run_id }
     assert_equal "cancelled", run[:status]

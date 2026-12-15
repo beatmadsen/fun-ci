@@ -9,8 +9,11 @@ require "fun_ci/evidence/process_table"
 # process group. Only a run that is still alive is stopped: the pids a dead
 # run recorded may belong to other processes by now.
 class TestRunCanceller < Minitest::Test
+  RECORDED_AT = Time.at(1_800_000_000)
+  IN_SLOT = FunCi::Persistence::SlotLiveness.new(lock: "/slot-0.lock")
+  WAITING = FunCi::Persistence::TriggerLiveness.new(trigger_pid: 100, created_at: RECORDED_AT)
   RUN = FunCi::Persistence::ActiveRun.new(id: 7, commit_hash: "abc1234", processes: [100, 200],
-                                          stage_groups: [300, 400], slot_lock: "/slot-0.lock")
+                                          stage_groups: [300, 400], liveness: IN_SLOT)
   ALL = [["KILL", 100], ["KILL", 200], ["KILL", -300], ["KILL", -400]].freeze
 
   def test_should_kill_the_run_s_processes_then_each_stage_s_process_group
@@ -30,9 +33,11 @@ class TestRunCanceller < Minitest::Test
     assert_empty signals_sent(RUN, alive: ->(_lock) { false })
   end
 
-  def test_should_stop_a_run_still_waiting_for_a_slot
-    assert_equal [["KILL", 100]], signals_sent(RUN.with(processes: [100], stage_groups: [], slot_lock: nil),
-                                               alive: ->(_lock) { false })
+  def test_should_stop_a_run_still_waiting_for_a_slot_whose_trigger_started_before_it
+    trigger = FunCi::Evidence::ProcessTable::Row.new(pid: 100, ppid: 1, pgid: 100, seconds: 60, command: "ruby")
+
+    assert_equal [["KILL", 100]], signals_sent(RUN.with(processes: [100], stage_groups: [], liveness: WAITING),
+                                               alive: ->(_lock) { false }, table: -> { [trigger] })
   end
 
   # A stage's child that left the group, as Playwright's web server does, read before any kill.
@@ -51,6 +56,15 @@ class TestRunCanceller < Minitest::Test
     assert_equal :read, order.first
   end
 
+  def test_should_read_the_process_table_once_for_a_run_without_a_slot
+    reads = []
+    trigger = row(100, 1, 100)
+    FunCi::Pipeline::RunCanceller.new(killer: ->(*) {}, process_table: -> { (reads << :read) && [trigger] },
+                                      clock: -> { RECORDED_AT }).stop(RUN.with(liveness: WAITING))
+
+    assert_equal [:read], reads
+  end
+
   def test_should_never_signal_its_own_process
     assert_equal [["KILL", 200]], signals_sent(RUN.with(processes: [Process.pid, 200], stage_groups: []))
   end
@@ -64,8 +78,13 @@ class TestRunCanceller < Minitest::Test
       sent << [signal, pid]
       raise answers[pid] if answers.key?(pid)
     end
-    FunCi::Pipeline::RunCanceller.new(killer: killer, slot_held: alive, process_table: table).stop(run)
+    canceller(killer, alive, table).stop(run)
     sent
+  end
+
+  def canceller(killer, slot_held, table)
+    FunCi::Pipeline::RunCanceller.new(killer: killer, slot_held: slot_held, process_table: table,
+                                      clock: -> { RECORDED_AT + 30 })
   end
 
   def row(pid, ppid, pgid)

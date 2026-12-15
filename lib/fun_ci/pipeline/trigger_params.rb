@@ -31,7 +31,8 @@ module FunCi
     # which masking and injected command runners see; `clock` answers seconds
     # for the evidence budget; `extractor_runner` makes what runs a project's
     # own extractors (`run:` entries), given dir:, env: and scratch:;
-    # `process_table` answers what ps lists, for a stage over budget; `trunk`
+    # `process_table` answers what ps lists, for a stage over budget and a
+    # cancel of an older commit's run; `trunk`
     # checks a commit against the trunk (#check(sha) answers a Trunk::Check,
     # or nil for no check), nil for the project's own; `priorities` what jobs
     # and the slow suite start under; `slow_turns` what a slow suite waits on

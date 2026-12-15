@@ -18,7 +18,7 @@ module FunCi
         db.execute("SELECT id, commit_hash, pid, group_pid, lock_file FROM job_runs " \
                    "WHERE id = ? AND #{ACTIVE}", [id]).map do |(run_id, sha, pid, group_pid, lock_file)|
           ActiveRun.new(id: run_id, commit_hash: sha, processes: [pid].compact, stage_groups: [group_pid].compact,
-                        slot_lock: lock_file)
+                        liveness: SlotLiveness.new(lock: lock_file))
         end
       end
 

@@ -10,8 +10,19 @@ module FunCi
   module Persistence
     # A run that has not finished: the processes running it (the trigger and
     # the forked slow suite), the process group of each stage still going, and
-    # the lock of the worktree slot it holds (nil while it waits for one).
-    ActiveRun = Data.define(:id, :commit_hash, :processes, :stage_groups, :slot_lock)
+    # what tells whether it still lives (a SlotLiveness, a TriggerLiveness or TakenAlive).
+    ActiveRun = Data.define(:id, :commit_hash, :processes, :stage_groups, :liveness)
+
+    # A run that holds a worktree slot, or a job's run, lives while somebody holds this lock.
+    SlotLiveness = Data.define(:lock)
+
+    # A run waiting for a slot lives while its trigger's pid is still its
+    # trigger's: a process that started by the time the run was recorded.
+    TriggerLiveness = Data.define(:trigger_pid, :created_at)
+
+    # A run in place (no slot) whose foreground is done: nothing recorded tells
+    # whether its forked slow suite still runs, so it is taken to.
+    TakenAlive = Data.define
 
     # A branch of one project. Every project records its runs in the same
     # database, and two projects can each have a main.
@@ -43,7 +54,7 @@ module FunCi
                      "AND stage = 'slow' AND status = 'running'"
       STALE = "project_path = ? AND branch = ? AND #{ARRIVED_BEFORE} AND (waited_at IS NULL OR waited_at < ?) " \
               "AND NOT EXISTS (#{SLOW_RUNNING}) AND #{ACTIVE}".freeze
-      RUN_COLUMNS = "id, commit_hash, trigger_pid, pid, slot_lock, fetch_pgid"
+      RUN_COLUMNS = "id, commit_hash, trigger_pid, pid, slot_lock, fetch_pgid, created_at"
 
       # The run with this id, when it has not finished; none otherwise.
       def self.with_id(db, id) = where(db, "id = ?", id)
@@ -86,11 +97,20 @@ module FunCi
       private_class_method :where
 
       # The groups are each running stage's, and the trunk fetch's (architecture.md, Checking against the trunk).
-      def self.active_run(db, (id, commit_hash, trigger_pid, pid, slot_lock, fetch_pgid))
+      def self.active_run(db, (id, commit_hash, trigger_pid, pid, slot_lock, fetch_pgid, created_at))
         ActiveRun.new(id: id, commit_hash: commit_hash, processes: [trigger_pid, pid].compact,
-                      stage_groups: [*stage_groups(db, id), *fetch_pgid], slot_lock: slot_lock)
+                      stage_groups: [*stage_groups(db, id), *fetch_pgid],
+                      liveness: liveness(slot_lock, trigger_pid, created_at))
       end
       private_class_method :active_run
+
+      def self.liveness(slot_lock, trigger_pid, created_at)
+        return SlotLiveness.new(lock: slot_lock) if slot_lock
+        return TakenAlive.new unless trigger_pid
+
+        TriggerLiveness.new(trigger_pid: trigger_pid, created_at: Time.iso8601(created_at))
+      end
+      private_class_method :liveness
 
       def self.stage_groups(db, id)
         db.execute("SELECT pid FROM stage_jobs WHERE pipeline_run_id = ? AND #{ACTIVE} AND pid IS NOT NULL",

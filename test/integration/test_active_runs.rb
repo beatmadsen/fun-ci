@@ -29,10 +29,19 @@ class TestActiveRuns < Minitest::Test
     assert_equal [300], active.first.stage_groups
   end
 
-  def test_should_know_the_lock_of_the_slot_the_run_holds
+  def test_should_tell_a_run_in_a_slot_alive_by_the_slot_s_lock
     RUN.store_slot_lock(@db, running_run, "/worktrees/slot-0.lock")
 
-    assert_equal "/worktrees/slot-0.lock", active.first.slot_lock
+    assert_equal FunCi::Persistence::SlotLiveness.new(lock: "/worktrees/slot-0.lock"), active.first.liveness
+  end
+
+  def test_should_tell_a_run_waiting_for_a_slot_alive_by_its_trigger
+    run_id = RUN.create(@db, commit_hash: "abc1234", branch: "main", project_path: PROJECT)
+    RUN.store_trigger_pid(@db, run_id, 100)
+    recorded_at = Time.iso8601(RUN.find(@db, run_id)[:created_at])
+
+    assert_equal FunCi::Persistence::TriggerLiveness.new(trigger_pid: 100, created_at: recorded_at),
+                 active.first.liveness
   end
 
   def test_should_count_a_run_waiting_for_a_slot_as_active

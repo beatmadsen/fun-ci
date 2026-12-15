@@ -117,7 +117,8 @@ module FunCi
         return unless recorder.db
 
         recorder.tolerating do
-          StalePipelineCanceller.new(db: recorder.db, branch: branch, stdout: @io.stdout)
+          canceller = RunCanceller.new(process_table: @seams.process_table)
+          StalePipelineCanceller.new(db: recorder.db, branch: branch, stdout: @io.stdout, run_canceller: canceller)
                                 .cancel(new_commit_hash: @commit.sha)
         end
       end

@@ -15,16 +15,18 @@ module FunCi
     # Stops every process of a run. The run's own processes go first, so none
     # of them records the run as failed once its stages die; then each stage's
     # process group, and last what a stage started that left its group
-    # (ProcessTree). A run whose slot nobody holds any more has died already,
-    # and the pids it recorded may belong to other processes now, so it is
-    # left alone; so is this process.
+    # (ProcessTree). A run whose slot nobody holds any more, or that holds no
+    # slot and whose trigger's pid ps lists as another process or not at all,
+    # has died already, and the pids it recorded may belong to other
+    # processes now, so it is left alone; so is this process.
     class RunCanceller
-      # process_table: what ps lists now, as Evidence::ProcessTable rows.
+      # process_table: what ps lists now, as Evidence::ProcessTable rows; clock: the time now.
       def initialize(killer: Process.method(:kill), slot_held: SlotLock.method(:held?),
-                     process_table: Evidence::ProcessTable.method(:now))
+                     process_table: Evidence::ProcessTable.method(:now), clock: -> { Time.now })
         @killer = killer
         @slot_held = slot_held
         @process_table = process_table
+        @clock = clock
       end
 
       # Stops the run and records it, and its unfinished stages, cancelled.
@@ -66,10 +68,14 @@ module FunCi
         # The next poll looks again.
       end
 
+      # Between the rows read here and the kill, an id can still change hands:
+      # a gap of milliseconds that no check closes.
       def stop(run)
-        return unless alive?(run)
+        rows = nil
+        table = -> { rows ||= @process_table.call }
+        return unless alive?(run, table)
 
-        (run.processes - [Process.pid] + run.stage_groups.map(&:-@) + escaped(run)).each { |pid| kill(pid) }
+        (run.processes - [Process.pid] + run.stage_groups.map(&:-@) + escaped(run, table)).each { |pid| kill(pid) }
       end
 
       private
@@ -81,10 +87,10 @@ module FunCi
         end
       end
 
-      def escaped(run)
+      def escaped(run, table)
         return [] if run.stage_groups.empty?
 
-        ProcessTree.escaped(run.stage_groups, @process_table.call)
+        ProcessTree.escaped(run.stage_groups, table.call)
       end
 
       # A stage its process started after `run` was read. A run's process
@@ -97,7 +103,13 @@ module FunCi
       # The groups recorded since `before` was read.
       def kill_late(before, now) = (now.stage_groups - before.stage_groups).each { |group| kill(-group) }
 
-      def alive?(run) = run.slot_lock.nil? || @slot_held.call(run.slot_lock)
+      def alive?(run, table)
+        case run.liveness
+        in Persistence::SlotLiveness(lock:) then @slot_held.call(lock)
+        in Persistence::TriggerLiveness => trigger then DeadTriggers.own?(trigger, table.call, @clock.call)
+        in Persistence::TakenAlive then true
+        end
+      end
 
       # Whether a process with this pid exists; one this user may not signal does.
       def exists?(pid)

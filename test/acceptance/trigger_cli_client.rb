@@ -16,13 +16,14 @@ require_relative "../support/fake_trunk"
 # and what they see, and this client knows how the Trigger is wired.
 class TriggerCliClient
   # seams: command_runner, background_launcher, recorder, environment (the
-  # stages' environment) and process_table, where a test gives them.
+  # stages' environment) and process_table (none listed, unless a test gives
+  # it), where a test gives them.
   def self.open(**seams) = new(TriggerWorkspace.create, **seams.compact)
 
   def initialize(workspace, **seams)
     @workspace = workspace
     @seams = { background_launcher: ->(**) {}, recorder: FunCi::Persistence::DbRecorder.new(workspace.db),
-               trunk: FakeTrunk::NONE, **seams }
+               trunk: FakeTrunk::NONE, process_table: -> { [] }, **seams }
   end
 
   attr_reader :workspace
