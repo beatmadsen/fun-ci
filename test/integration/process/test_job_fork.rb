@@ -81,28 +81,32 @@ class TestJobFork < Minitest::Test
   # Its runner gone, a job's script still runs in the job's worktree, so the
   # job must not read as dead and start again there (code review, finding 1).
   def test_should_keep_the_job_s_lock_held_while_its_script_outlives_its_runner
-    @sha = job_that_kills_its_runner
-    forked_to_the_end
-    flunk "No job started, so none writes the lock's state" unless latest
-    state = within_deadline { Fifo.read(fifo) }
+    state = Fifo.open(File.join(@dir, "lock-state")) { |lock_state| said_once_its_runner_is_gone(lock_state) }
 
-    assert_equal "held", state
+    assert_equal "held\n", state
   end
 
   private
 
-  def fifo = File.join(@dir, "lock-state")
+  # The line the job's script writes on `lock_state` once it has killed its runner.
+  def said_once_its_runner_is_gone(lock_state)
+    @sha = job_that_kills_its_runner(lock_state.path)
+    forked_to_the_end
+    flunk "No job started, so none writes the lock's state" unless latest
+    within_deadline { lock_state.line }
+  end
+
   def jobs_root = FunCi::Pipeline::Worktrees.new(@project.dir).jobs_root
 
   # What the job's script wrote down (TOLD), by name.
   def told = %i[worktree session group].zip(File.read(seen).split).to_h
 
   # A job whose script kills the process running it, waits until it is gone
-  # (this process reaps it), then says whether the job's lock is still held.
-  def job_that_kills_its_runner
-    File.mkfifo(fifo)
+  # (this process reaps it), then says in a line on `fifo` whether the job's
+  # lock is still held.
+  def job_that_kills_its_runner(fifo)
     lock = %("#{File.join(jobs_root, "mutation.lock")}")
-    look = "#{BARE_RUBY} -e 'print(File.open(ARGV[0]).flock(File::LOCK_EX | File::LOCK_NB) ? \"free\" : \"held\")'"
+    look = "#{BARE_RUBY} -e 'puts(File.open(ARGV[0]).flock(File::LOCK_EX | File::LOCK_NB) ? \"free\" : \"held\")'"
     gone = "while kill -0 $PPID 2>/dev/null; do sleep 0.01; done"
     @project.write(".fun-ci/daily/mutation.sh", "#!/bin/sh\nkill -9 $PPID\n#{gone}\n#{look} #{lock} > '#{fifo}'\n",
                    mode: 0o755)

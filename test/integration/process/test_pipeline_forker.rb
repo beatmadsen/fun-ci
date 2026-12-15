@@ -86,7 +86,7 @@ class TestPipelineForker < Minitest::Test
     @fifo = File.join(@dir, "fast-ran")
     File.mkfifo(@fifo)
     @project = GitProject.create
-    bodies = { "slow" => "cat '#{@fifo}' > /dev/null", "fast" => "echo ran > '#{@fifo}'" }
+    bodies = { "slow" => "read _ < '#{@fifo}'", "fast" => "echo ran > '#{@fifo}'" }
     @project.write_stage_scripts { |stage| bodies.fetch(stage, "exit 0") }
     @project.commit("Add stages")
   end

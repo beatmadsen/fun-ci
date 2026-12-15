@@ -22,14 +22,15 @@ class TestProcessRunnerLeftovers < Minitest::Test
   end
 
   # Leaves for a session of its own, holding the FIFO ARGV[0] for writing,
-  # says so through ARGV[1], waits to be let go through ARGV[2], then writes
-  # `alive` to the first and ends.
-  SESSION = "Process.setsid; life = File.open(ARGV[0], 'w'); File.write(ARGV[1], ''); " \
-            "File.read(ARGV[2]); life.puts(:alive)"
+  # says so in a line on ARGV[1], waits to be let go by a line on ARGV[2],
+  # then writes `alive` to the first and ends. Each wait is for a line: on
+  # macOS a FIFO's end of file can be missed (support/fifo.rb).
+  SESSION = "Process.setsid; life = File.open(ARGV[0], 'w'); File.write(ARGV[1], %(\n)); " \
+            "File.open(ARGV[2], &:gets); life.puts(:alive)"
 
   # Leaves for a session of its own, keeping the output it inherited, writes
-  # its pid to ARGV[0], says so through ARGV[1], and stays until killed.
-  DAEMON = "Process.setsid; File.write(ARGV[0], Process.pid.to_s); File.write(ARGV[1], ''); sleep"
+  # its pid to ARGV[0], says so in a line on ARGV[1], and stays until killed.
+  DAEMON = "Process.setsid; File.write(ARGV[0], Process.pid.to_s); File.write(ARGV[1], %(\n)); sleep"
 
   def setup = @dir = Dir.mktmpdir
   def teardown = FileUtils.remove_entry(@dir)
@@ -49,7 +50,7 @@ class TestProcessRunnerLeftovers < Minitest::Test
     File.open(life, File::RDONLY | File::NONBLOCK) do |reader|
       finish("(ruby -e #{Shellwords.escape(SESSION)} #{life} #{ready} #{release} & wait) >/dev/null 2>&1 & " \
              "read _ < #{ready}", 30)
-      within_deadline { File.write(release, "go") }
+      within_deadline { File.write(release, "go\n") }
 
       assert_equal("alive\n", within_deadline { reader.read })
     end
@@ -57,15 +58,16 @@ class TestProcessRunnerLeftovers < Minitest::Test
 
   # The leader exits once the daemon has left; the daemon holds the output,
   # and the budget runs out once the leader has closed the FIFO it holds,
-  # as it exits. The leader's state is Z (ended, not yet reaped) as the
-  # overrun is seen, or the test says nothing of an ended leader. Signal 0
-  # to the group finds it gone (ESRCH) only once the leader is reaped; a
-  # group of only zombies answers EPERM on macOS.
+  # as it exits. That FIFO is read from before the leader opens it, as
+  # Lifeline reads one, since on macOS a reader whose open waited for its
+  # writer can miss the end (support/fifo.rb). The leader's state is Z
+  # (ended, not yet reaped) as the overrun is seen, or the test says nothing
+  # of an ended leader. Signal 0 to the group finds it gone (ESRCH) only once
+  # the leader is reaped; a group of only zombies answers EPERM on macOS.
   def test_should_keep_an_ended_leader_s_group_id_until_the_overrun_s_kill
     pid_file = File.join(@dir, "daemon.pid")
-    leader = fifo("leader")
     seen = []
-    overrun(daemon_holding_the_output(pid_file, leader), leader, ->(pid) { seen << [state(pid), group_answer(pid)] })
+    overrun(pid_file, ->(pid) { seen << [state(pid), group_answer(pid)] })
 
     assert_equal [["Z", :held]], seen
   ensure
@@ -74,11 +76,12 @@ class TestProcessRunnerLeftovers < Minitest::Test
 
   private
 
-  # The leader holds the FIFO `leader` open for writing; the daemon doesn't.
-  def daemon_holding_the_output(pid_file, leader)
+  # The leader holds the FIFO `leader` open for writing, and says so in a
+  # line on `held`; the daemon holds neither.
+  def daemon_holding_the_output(pid_file, leader, held)
     ready = fifo("ready")
-    "exec 3> #{leader}; ruby --disable-gems -e #{Shellwords.escape(DAEMON)} #{pid_file} #{ready} 3>&- & " \
-      "read _ < #{ready}"
+    "exec 3> #{leader}; echo > #{held}; ruby --disable-gems -e #{Shellwords.escape(DAEMON)} #{pid_file} #{ready} " \
+      "3>&- & read _ < #{ready}"
   end
 
   # The first letter of what ps says of the process's state: Z for a zombie.
@@ -93,16 +96,28 @@ class TestProcessRunnerLeftovers < Minitest::Test
     :free
   end
 
-  def overrun(script, leader, before_kill)
-    launch = FunCi::Pipeline::ProcessRunner::Launch.new(before_kill: before_kill, drain: 0)
-    command = "sh -c #{Shellwords.escape(script)}"
-    within_deadline { Host.new.run_process_with_timeout(command, 1, launch: launch, timer: out_once_closed(leader)) }
+  # The daemon's leader run over a budget that runs out once it has ended.
+  def overrun(pid_file, before_kill)
+    leader = fifo("leader")
+    Fifo.open(File.join(@dir, "held")) do |held|
+      File.open(leader, File::RDONLY | File::NONBLOCK) do |ended|
+        over_budget(daemon_holding_the_output(pid_file, leader, held.path), out_once_ended(held, ended), before_kill)
+      end
+    end
   end
 
-  # A budget that runs out once whoever opened the FIFO for writing has closed it.
-  def out_once_closed(fifo)
+  def over_budget(script, timer, before_kill)
+    launch = FunCi::Pipeline::ProcessRunner::Launch.new(before_kill: before_kill, drain: 0)
+    command = "sh -c #{Shellwords.escape(script)}"
+    within_deadline { Host.new.run_process_with_timeout(command, 1, launch: launch, timer: timer) }
+  end
+
+  # A budget that runs out once the leader, having said it holds the FIFO
+  # `ended` reads, has closed it.
+  def out_once_ended(held, ended)
     lambda do |_reading, _budget|
-      Fifo.read(fifo)
+      held.line
+      ended.read
       false
     end
   end

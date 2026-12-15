@@ -52,11 +52,11 @@ class TestEvidenceCommandRunner < Minitest::Test
   end
 
   # What a process it started in a session of its own prints after the
-  # command has ended, once it has left (the FIFO); the rest of its group is
-  # killed as it ends (AT-14.8).
+  # command has ended, once it has left (a line on the FIFO); the rest of its
+  # group is killed as it ends (AT-14.8).
   def test_should_keep_what_a_child_in_a_session_of_its_own_prints_within_the_drain
     left = File.join(@dir, "left").tap { |path| File.mkfifo(path) }
-    late = "ruby -e 'Process.setsid; File.write(ARGV[0], %(left)); sleep 0.2; puts :late' #{left}"
+    late = "ruby -e 'Process.setsid; File.write(ARGV[0], %(left\\n)); sleep 0.2; puts :late' #{left}"
 
     assert_equal "early\nlate\n", ran("#{late} & read _ < #{left}; echo early", drain: 10).stdout
   end

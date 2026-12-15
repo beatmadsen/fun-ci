@@ -36,14 +36,19 @@ class TestLifelineGroup < Minitest::Test
 
   private
 
-  # The leader starts a member that holds the lifeline, and waits on the
-  # test's pipe; answers the leader's pid.
+  # The leader's pid, once the member it started holds the lifeline.
   def held_by_a_member(lifeline)
-    ready = File.join(@dir, "ready").tap { |path| File.mkfifo(path) }
+    Fifo.open(File.join(@dir, "ready")) do |ready|
+      leader = leading_a_holder(lifeline, ready.path)
+      within_deadline { ready.line }
+      leader
+    end
+  end
+
+  # The leader starts a member that holds the lifeline and says so in a line
+  # on `ready`, and waits on the test's pipe; answers the leader's pid.
+  def leading_a_holder(lifeline, ready)
     member = Shellwords.escape("#{lifeline.hold}; echo > #{ready}; exec sleep 300")
-    leader = Process.spawn("sh -c #{member} & read _ <&5", pgroup: true, 5 => @hold_in)
-    @hold_in.close
-    Fifo.read(ready)
-    leader
+    Process.spawn("sh -c #{member} & read _ <&5", pgroup: true, 5 => @hold_in).tap { @hold_in.close }
   end
 end

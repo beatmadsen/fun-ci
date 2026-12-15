@@ -35,21 +35,23 @@ class TestTrunkFetchDeadline < Minitest::Test
   # A fetch whose ssh holds the lifeline and waits for ever on a FIFO nobody
   # writes, finished as its deadline passes.
   def fetch_past_its_deadline(lifeline)
-    ssh_started = hang_ssh(lifeline)
-    fetcher = FunCi::Trunk::Fetch.new(@repos.project, env: {})
-    started = fetcher.start(ORIGIN_MAIN)
-    Fifo.read(ssh_started)
-    fetcher.finish(started, deadline: 20, timer: ->(*) { false })
+    Fifo.open(File.join(@repos.project, "..", "ssh-started")) do |ssh_started|
+      hang_ssh(lifeline, ssh_started.path)
+      fetcher = FunCi::Trunk::Fetch.new(@repos.project, env: {})
+      started = fetcher.start(ORIGIN_MAIN)
+      within_deadline { ssh_started.line }
+      fetcher.finish(started, deadline: 20, timer: ->(*) { false })
+    end
   end
 
-  # Answers the FIFO the ssh says on that it has taken hold.
-  def hang_ssh(lifeline)
-    never, ssh_started = %w[never ssh-started].map { |name| fifo(name) }
+  # An ssh that takes hold, says so in a line on `ssh_started`, and waits
+  # for ever on a FIFO nobody writes.
+  def hang_ssh(lifeline, ssh_started)
+    never = fifo("never")
     script = File.join(@repos.project, "..", "bin", "hang")
     BodyScript.write(script, %(#{lifeline.hold}; echo > "#{ssh_started}"; read _ < "#{never}"))
     @repos.git(@repos.project, "config", "core.sshCommand", script)
     @repos.git(@repos.project, "remote", "set-url", "origin", "ssh://example.invalid/repo.git")
-    ssh_started
   end
 
   def fifo(name) = File.join(@repos.project, "..", name).tap { |path| File.mkfifo(path) }

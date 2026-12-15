@@ -58,11 +58,13 @@ class TestRunCancellerProcesses < Minitest::Test
   # deadline unless it is killed.
   def start_stage_group(recorder)
     @lifeline = Lifeline.new(@dir)
-    started = File.join(@dir, "started").tap { |fifo| File.mkfifo(fifo) }
-    script = "#{@lifeline.hold}; sleep 300 & echo $! > #{started}; wait"
-    pid = Process.spawn("sh", "-c", script, pgroup: true, %i[out err] => File::NULL)
-    recorder.stage_process(recorder.start_stage("fast"), pid)
-    Fifo.read(started)
-    pid
+    Fifo.open(File.join(@dir, "started")) do |started|
+      pid = stage_running("#{@lifeline.hold}; sleep 300 & echo $! > #{started.path}; wait")
+      recorder.stage_process(recorder.start_stage("fast"), pid)
+      within_deadline { started.line }
+      pid
+    end
   end
+
+  def stage_running(script) = Process.spawn("sh", "-c", script, pgroup: true, %i[out err] => File::NULL)
 end
