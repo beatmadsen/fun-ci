@@ -4,16 +4,17 @@ require_relative "pipeline_run"
 require_relative "stage_job"
 require_relative "run_status"
 require_relative "write_trouble"
-require "json"
 require_relative "null_recorder"
 require_relative "project_runs"
 require_relative "retention"
 require_relative "trunk_recording"
+require_relative "evidence_recording"
 
 module FunCi
   module Persistence
     class DbRecorder
       include TrunkRecording
+      include EvidenceRecording
 
       KEPT_RUNS = Retention::KEPT_RUNS
 
@@ -95,28 +96,6 @@ module FunCi
 
       # Where this run's commit arrived on its branch (Persistence::Arrival); 0 when not known.
       def arrival_place = (@pipeline_run_id && tolerating { PipelineRun.arrival_place(@db, @pipeline_run_id) }) || 0
-
-      # Keeps a failed stage's evidence, and the output's tail where an older
-      # fun-ci sharing the database reads it.
-      def keep_evidence(job_id, document)
-        tolerating do
-          StageJob.keep_evidence(@db, job_id, JSON.generate(document.to_h))
-          StageJob.keep_output(@db, job_id, document.tail)
-        end
-      end
-
-      # Keeps what a failed stage printed, masked and cut to its window.
-      def keep_raw(job_id, text)
-        tolerating { RawOutputs.beside(@db_path).write(job_id, text) }
-      end
-
-      # The stages that shared the slot with this one (architecture.md, "Evidence of a failed stage").
-      def alongside(job_id) = tolerating { StageJob.alongside(@db, job_id) } || []
-      def alongside_elsewhere(job_id) = tolerating { StageJob.alongside_elsewhere(@db, job_id) } || []
-
-      def keep_exit(job_id, exit_status, signal)
-        tolerating { StageJob.keep_exit(@db, job_id, exit_status, signal) }
-      end
 
       # Records the stage's outcome, then settles the run's status from its stages.
       def end_stage(job_id, status)
