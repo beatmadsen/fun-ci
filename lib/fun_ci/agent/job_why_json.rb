@@ -16,10 +16,10 @@ module FunCi
           raw_output: { kept: !stage&.raw_bytes.nil?, bytes: stage&.raw_bytes || 0 } }
       end
 
-      # The evidence of a run that failed or ran over budget, or else why there is none.
+      # The evidence of a run that failed, ran over budget or didn't run, or else why there is none.
       def self.evidence(report)
-        failed = report.needs_you?
-        { evidence: failed ? report.stage.evidence.to_h : nil, no_evidence: failed ? nil : report.state }
+        kept = report.needs_you? || report.stage&.evidence&.unrun_reason
+        { evidence: kept ? report.stage.evidence.to_h : nil, no_evidence: kept ? nil : report.state }
       end
 
       def self.ending(stage)

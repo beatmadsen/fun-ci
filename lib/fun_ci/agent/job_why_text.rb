@@ -31,9 +31,14 @@ module FunCi
         return [waiting(report)] if report.starts_in
         return [PASSED] if stage.state == "passed"
         return [RUNNING] if stage.state == "running"
-        return [CANCELLED] if stage.state == "cancelled"
+        return [cancelled(stage)] if stage.state == "cancelled"
 
         EvidenceText.lines(stage.evidence)
+      end
+
+      def self.cancelled(stage)
+        reason = stage.evidence.unrun_reason
+        reason ? "It didn't run: #{reason}; it runs again on the next commit." : CANCELLED
       end
 
       def self.waiting(report)
@@ -53,7 +58,7 @@ module FunCi
         ["", "Only the output's last lines were kept; extractors under `evidence: jobs: #{report.name}:` " \
              "in .fun-ci/config keep more."]
       end
-      private_class_method :body, :waiting, :raw, :only_tail
+      private_class_method :body, :cancelled, :waiting, :raw, :only_tail
     end
   end
 end
