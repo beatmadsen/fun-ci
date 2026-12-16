@@ -1,0 +1,42 @@
+# GitHub cancels a job no hosted runner took within 15 minutes, with no step
+# run, and its run reads as failed. It did so to the macOS arm64 job of 6 of
+# 25 first attempts of the Gems workflow (15 and 16 December 2026), each time
+# noting "Due to capacity constraints, jobs targeting macOS arm64 runners may
+# experience longer queue times". `rake release` takes the platform gems from
+# a Gems run that succeeded, so the failed jobs of such a run are run again
+# here, up to its third attempt. A run with a job that failed on its own stays
+# failed (script/runner_shortage.rb decides).
+name: Rerun starved jobs
+
+on:
+  workflow_run:
+    workflows: [Gems]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run:
+        description: Id of the workflow run to look at
+        required: true
+
+permissions:
+  actions: write
+  checks: read
+  contents: read
+
+jobs:
+  rerun:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN: ${{ github.event.workflow_run.id || inputs.run }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+      - id: shortage
+        shell: bash
+        run: ruby script/runner_shortage.rb "$RUN" | tee -a "$GITHUB_OUTPUT"
+      - if: steps.shortage.outputs.rerun == 'true'
+        run: gh run rerun "$RUN" --failed
