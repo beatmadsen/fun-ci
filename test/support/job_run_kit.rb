@@ -23,9 +23,15 @@ module JobRunKit
 
     def initialize
       @checked_out = []
+      @heads = {}
     end
 
     def repository = REPOSITORY
+
+    # The head of each branch a test gave one with `head_of`; nil for any other, as for a branch that is gone.
+    def head_of(branch, sha) = @heads.store(branch, sha)
+
+    def head(branch) = @heads[branch]
 
     def fail_with(message, error: FunCi::Pipeline::Worktrees::GitError) = @error = error.new(message)
 

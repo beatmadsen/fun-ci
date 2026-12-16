@@ -65,6 +65,14 @@ module FunCi
         reused(path, sha, clean)
       end
 
+      # The full SHA of the newest commit of the local +branch+, or nil when the
+      # repository has no such branch (it was deleted, or never existed).
+      def head(branch)
+        out, status = Open3.capture2(GitEnvironment::CLEAN, "git", "rev-parse", "--verify", "-q",
+                                     "refs/heads/#{branch}^{commit}", chdir: @project_root)
+        out.strip if status.success?
+      end
+
       private
 
       # The slot checked out where it is, or made again when git refuses.
