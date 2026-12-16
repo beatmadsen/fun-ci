@@ -52,6 +52,11 @@ class TestMutationWorkflow < Minitest::Test
     assert_equal [(0...shards.size).to_a, command], [shards, run]
   end
 
+  # GitHub runs 20 jobs at once for an account on its Free plan, and a push starts 13 (CI and Gems).
+  def test_should_run_twelve_shards_of_the_rust_mutants_at_a_time
+    assert_equal 12, jobs.dig("mutation-rust", "strategy", "max-parallel")
+  end
+
   def test_should_judge_the_rust_mutants_on_every_shard_together
     shards = jobs.dig("mutation-rust", "strategy", "matrix", "shard").size
 

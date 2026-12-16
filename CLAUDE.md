@@ -48,7 +48,7 @@ script/smoke-platform-gem.sh pkg/<gem> [none]   # Install a gem into an empty GE
 ruby script/glibc_floor.rb BINARY 2.34   # Fail when a Linux renderer asks for a glibc newer than 2.34 (reads `objdump -T`); the Gems workflow runs it after each glibc build
 script/ci-matrix.sh     # The gate as CI runs it (frozen lockfile, gems in vendor/bundle) on every Ruby in ci.yml, in Docker; or name versions
 rake mutation:rust      # cargo-mutants on renderer/; fails under 90% of viable mutants caught. Not in the gate: over an hour on one machine
-rake "mutation:rust:shard[k,n]"   # Shard k of n of those mutants, unjudged; CI runs eighteen side by side, nightly
+rake "mutation:rust:shard[k,n]"   # Shard k of n of those mutants, unjudged; CI runs eighteen, twelve at a time, nightly
 rake "mutation:rust:score[n]"     # Judge the n shards' outcomes together; fails if any shard's outcomes are missing
 ruby script/record_evidence_fixture.rb rspec   # Record a preset's failing run in its pinned Docker image (test/fixtures/evidence/<name>/)
 ruby script/bench_detection.rb   # Time choosing presets over a full output window; run it when a preset is added
