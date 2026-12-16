@@ -16,7 +16,7 @@ class TestJobRun < Minitest::Test
             patterns: ["^Survived"]
   YAML
 
-  def test_should_run_the_project_s_script_with_the_commit_when_the_commit_has_no_copy
+  def test_should_run_the_project_s_script_with_the_commit_when_the_commit_keeps_no_fun_ci_folder
     commands = []
     run_job(runner: recording(commands))
 
@@ -63,6 +63,7 @@ class TestJobRun < Minitest::Test
   end
 
   def test_should_keep_the_evidence_the_job_s_own_entries_pick_out
+    commit_a_copy_of_the_script
     commit_a_config(SURVIVORS)
     run_job(runner: ->(_cmd) { ["Survived: 3\n", FakeStatus.new(false, 1)] })
 
