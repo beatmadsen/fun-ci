@@ -1129,12 +1129,13 @@ before; a weekly job likewise at 7 days.
 ### 13.7 A background trigger starts the project's due jobs
 **Given** a project with a due job, one not due, and another project's due job
 **When** `fun-ci trigger --background` runs for a commit of the first project
-**Then** only the first project's due job is started, with that commit and
-branch, and the pipeline runs as before.
+**Then** only the first project's due job is started, on that branch: the jobs
+that commit holds (13.34), each running its branch's head as it starts
+(13.35), and the pipeline runs as before.
 
 ### 13.8 A job runs in a worktree of its own at the commit (process)
 **Then** it runs in `projects/<repository>-<digest>/jobs/<name>` under fun-ci's state directory, checked out at the
-commit, with `FUN_CI_JOB` set, and records passed or failed with its exit
+commit it runs (13.35), with `FUN_CI_JOB` set, and records passed or failed with its exit
 status; no pipeline slot is taken.
 
 ### 13.9 A job past 24 hours is killed and has run out of time
@@ -1197,8 +1198,9 @@ and a name that is no job of the project is a usage error naming the jobs.
 
 ### 13.22 `fun-ci jobs` lists the project's jobs
 **Then** one line per job: its name, cadence, state, how long its latest run
-took, the branch and commit it tested and when, and when it is due again,
-or that it runs on the next commit; a `why --job` command after each that
+took, the branch and commit it tested and when (the branch alone while it
+waits its turn, 13.35), and when it is due again, or that it runs on the next
+commit; a `why --job` command after each that
 failed or ran over budget; `--json` gives the same as one document. A
 project without jobs says where to put them.
 
@@ -1211,8 +1213,8 @@ a run whose process died), and for `job_scheduled` (13.28) when a commit
 started the job, null for a run kept before fun-ci recorded that.
 
 ### 13.24 `status` names the jobs that ran on the commit
-**Then** after the stages, each job whose latest run tested the commit, its
-state and the `why --job` command when it failed; `--json` carries them
+**Then** after the stages, each job whose latest run tested the commit, or that waits its turn after
+the commit started it, its state and the `why --job` command when it failed; `--json` carries them
 under `jobs`. The verdict and exit code are the pipeline's alone.
 
 ### 13.25 `init` tells agents about the jobs commands
@@ -1247,7 +1249,7 @@ start, it never runs and the next commit starts it.
 **And** `fun-ci jobs` says `wait` and `starts in 8m`, its JSON gives
 `starts_at`, `status` says `scheduled, starts in 8m`, `why --job` says when it
 starts and exits 3, `events` says `job_scheduled` then `job_started`, and the
-console says `starts in 8m on main 3a1f9c2`; once its start has come and its
+console says `starts in 8m on main`; once its start has come and its
 process has yet to start it, each says `starts now`.
 
 ### 13.29 `h` on a job asks how to hide it, and `s` snoozes it until it runs again
@@ -1311,6 +1313,40 @@ this console and the next one opened on this machine.
 stripe, saying `snoozed until its next run` or `ignored`, needing you no
 more; `h` on it brings it back at once.
 **And** the agent commands say of the branch what they said.
+
+### 13.34 A commit's jobs are the scripts it holds
+**Given** a project whose commits keep `.fun-ci/`, and an executable
+`.fun-ci/daily/x.sh` that no commit holds
+**When** a commit's `fun-ci trigger --background` starts the due jobs
+**Then** it starts no `x`: a commit's jobs are the executable scripts in its
+own `.fun-ci/daily/` and `.fun-ci/weekly/` (process).
+**And** a job runs its script from the commit it runs; when that commit keeps
+`.fun-ci/` without the job's script, or with it not executable, the job runs
+nothing and is recorded cancelled, due again on the next commit, and
+`why --job` says why it didn't run.
+**And** a project that keeps `.fun-ci/` out of git has the scripts in its own
+folders as its jobs, as its stages are.
+**And** `jobs`, `status`, `why --job` and `cancel --job` know HEAD's jobs, and
+the console HEAD's as of the project's newest run, so none names `x`; `check`
+warns that `x` is in no commit, and still passes (process).
+*Note:* an uncommitted script was listed `due  never ran  runs on the next
+commit`, and the next commit, by anyone, would have run it.
+
+### 13.35 A job runs its branch's head as it starts, and says which
+**Given** a daily job waiting its turn, started by commit A on `main`
+**When** commit B lands on `main` before its turn, and its turn comes
+**Then** the job checks out B, runs its script with B, and records B.
+**And** a job that starts at once runs its branch's head too; one started on
+a detached HEAD, or whose branch is gone by then, runs the commit that started
+it.
+**And** while it waits, `fun-ci jobs` says `wait` and `main` with no commit, its
+JSON gives `commit.sha` null, `why --job` names `main` alone, and the console
+says `starts in 8m on main`; `status` names it under the commit that started
+it.
+**And** `events` says `job_scheduled` with the commit that started it and
+`job_started` with the commit it runs.
+*Note:* a daily job waited eleven hours for its turn, then tested the commit
+that had started it, fourteen commits behind main.
 
 ## 14. Cleaning up after itself
 
