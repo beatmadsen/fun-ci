@@ -6,6 +6,14 @@
 # mutants on them are run rather than reported uncovered
 # (support/statement_coverage). What finished runs left running is stopped
 # here, once, rather than by each process the lane forks.
+#
+# Mutineer (1.9 on) copies each forked child's stdout and stderr through a
+# thread that hides DATABASE_URL passwords, and at the child's exit! waits for
+# that pipe to close. StrayStderrGuard keeps a copy of the child's stderr, so
+# it never closes, and each mutant's child waited 0.14 to 0.27 s. This project
+# has no DATABASE_URL to hide: the copier goes before the first fork, and
+# before the baseline report below takes its copy of stderr.
+Mutineer::OutputFilter.uninstall if defined?(Mutineer::OutputFilter)
 require_relative "support/mutation_scope"
 require_relative "support/statement_coverage"
 require_relative "support/confinement_guard"

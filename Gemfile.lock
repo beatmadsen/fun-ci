@@ -37,7 +37,7 @@ GEM
     minitest (6.1.0)
       drb (~> 2.0)
       prism (>= 1.5, < 3)
-    mutineer (1.8.2)
+    mutineer (1.11.0)
     parallel (1.28.0)
     parser (3.3.14.0)
       ast (~> 2.4.1)
@@ -132,7 +132,7 @@ CHECKSUMS
   logger (1.7.0) sha256=196edec7cc44b66cfb40f9755ce11b392f21f7967696af15d274dde7edff0203
   mini_portile2 (2.8.9) sha256=0cd7c7f824e010c072e33f68bc02d85a00aeb6fce05bb4819c03dfd3c140c289
   minitest (6.1.0) sha256=ff373595aa8888631e8a5463986a76b3845346ae6d7fa46e139c1633d418076e
-  mutineer (1.8.2) sha256=402fc5dacdf4e1ce240223b02c8970b895eb84036c7227efbaa750881c82fdd0
+  mutineer (1.11.0) sha256=fe76dbc2a485b3fe2538959892919314b9e99a3fd4d44aad9781b3d9b360f73c
   parallel (1.28.0) sha256=33e6de1484baf2524792d178b0913fc8eb94c628d6cfe45599ad4458c638c970
   parser (3.3.14.0) sha256=62f8f76af7b919425ee2d811880e9dcb8011ab40bfd59970dfb583141697e58f
   prism (2.3.0) sha256=1a12f07cfc8627ae13036759d3b02347752badaadd596a2e98b88d12f38d3ad3
