@@ -37,7 +37,7 @@ ruby -Itest -Ilib test/unit/test_stage_runner.rb -n test_method # One test metho
 
 ```bash
 cargo insta review --manifest-path renderer/Cargo.toml   # Accept or reject a deliberate change to what the TUI draws (its snapshots)
-rake mutation           # Mutineer over lib/ (Ruby >= 3.4); fails below 90 in .mutineer.yml. CI runs it nightly (mutation.yml)
+rake mutation           # Mutineer over lib/ (Ruby >= 3.4); fails below 90 in .mutineer.yml, whose `ignore:` names the mutants no test or user can see, each with its reason. CI runs it nightly (mutation.yml)
 rake mutation:changed   # The same over lines changed since HEAD; a prompt to look, not a verdict
 rake "mutation:changed[HEAD~1]"   # The same over the last commit's lines
 ruby script/platform_gem.rb arm64-darwin renderer/target/release/fun-ci-renderer pkg   # A platform gem with that renderer in libexec/
@@ -47,7 +47,7 @@ DRY_RUN=1 rake release:crate   # Say whether `rake release` would publish the re
 script/smoke-platform-gem.sh pkg/<gem> [none]   # Install a gem into an empty GEM_HOME and run it; `none` for the plain gem
 ruby script/glibc_floor.rb BINARY 2.34   # Fail when a Linux renderer asks for a glibc newer than 2.34 (reads `objdump -T`); the Gems workflow runs it after each glibc build
 script/ci-matrix.sh     # The gate as CI runs it (frozen lockfile, gems in vendor/bundle) on every Ruby in ci.yml, in Docker; or name versions. Prints the host's load, each Ruby's seconds, how long a fixed loop took in the Docker VM with the VM's load and pressure, and a red run's failed tests
-rake mutation:rust      # cargo-mutants on renderer/; fails under 90% of viable mutants caught. Not in the gate: over an hour on one machine
+rake mutation:rust      # cargo-mutants on renderer/; fails under 90% of viable mutants caught, skipping those renderer/.cargo/mutants.toml names (as `ignore:` does for Ruby). Not in the gate: over an hour on one machine
 rake "mutation:rust:shard[k,n]"   # Shard k of n of those mutants, unjudged; CI runs eighteen, twelve at a time, nightly
 rake "mutation:rust:score[n]"     # Judge the n shards' outcomes together; fails if any shard's outcomes are missing
 ruby script/record_evidence_fixture.rb rspec   # Record a preset's failing run in its pinned Docker image (test/fixtures/evidence/<name>/)
