@@ -14,8 +14,12 @@ class TestProcessLeakGuard < Minitest::Test
 
   def setup = @marker = "leak-#{SecureRandom.hex(6)}"
 
-  # Ends what `started` started, if nothing killed it.
-  def teardown = @hold&.close
+  # Ends what `started` or a probe's leak started, if nothing killed it.
+  def teardown
+    @hold&.close
+    @leak_end&.puts
+    @leak_end&.close
+  end
 
   def test_a_run_that_leaves_a_process_running_fails
     refute_predicate leaking_run.last, :success?
@@ -110,23 +114,35 @@ class TestProcessLeakGuard < Minitest::Test
     pid
   end
 
-  # A shell named by a path in the run's temp root, which sleeps on alone.
-  def leaking_run = ProbeSuite.capture("Process.detach(#{spawn_naming_the_root(seconds: 20)})")
+  # A shell named by a path in the run's temp root, which waits on alone.
+  def leaking_run = ProbeSuite.capture("Process.detach(#{spawn_naming_the_root(waiting: until_teardown)})")
 
-  # A shell named by no path, which sleeps on alone with its stdout a file in the run's temp root.
+  # A shell named by no path, which waits on alone with its stdout a file in the run's temp root.
   def holding_run
     ProbeSuite.capture("Process.detach(#{spawn_holding_a_file})")
   end
 
   def spawn_holding_a_file
-    "IO.pipe.then { |r, w| Process.spawn('sh', '-c', 'echo started >&2; sleep 20; :', '#{@marker}', " \
+    "IO.pipe.then { |r, w| Process.spawn('sh', '-c', 'echo started >&2; #{until_teardown}', '#{@marker}', " \
       "out: File.join(Dir.tmpdir, 'held'), err: w, pgroup: true).tap { w.close; r.gets } }"
   end
 
   # The probe's code for such a shell, answering its pid once it has said it started.
-  def spawn_naming_the_root(seconds: 0)
-    "IO.pipe.then { |r, w| Process.spawn('sh', '-c', 'echo started; sleep #{seconds}; :', " \
+  def spawn_naming_the_root(waiting: ":")
+    "IO.pipe.then { |r, w| Process.spawn('sh', '-c', 'echo started; #{waiting}', " \
       "File.join(Dir.tmpdir, '#{@marker}'), out: w, err: File::NULL, pgroup: true)" \
       ".tap { w.close; r.gets } }"
+  end
+
+  # A leaked shell's wait: for a line on a FIFO this test holds open, which
+  # teardown writes, if the guard has not killed the shell. A leak that slept
+  # 20 s ended on its own whenever its probe took longer than that from
+  # spawning it to its run's end, as it did on a loaded machine, and the run
+  # passed with nothing left to find.
+  def until_teardown
+    path = File.join(Dir.mktmpdir, "leak-end")
+    File.mkfifo(path)
+    @leak_end = File.open(path, File::RDWR)
+    "read _ < #{path}"
   end
 end
