@@ -35,14 +35,13 @@ pub fn row(job: &Job, name: &str, leads: bool, paint: &Paint) -> Vec<Part> {
     parts
 }
 
-/// `name` (its project's, then its own) when it fits in `room`; else with
-/// its project's name cut, since its own is the one that must stay whole,
+/// `name` (its project's, then its own) in `room`: its project's name cut
+/// where the two don't fit, since its own is the one that must stay whole,
 /// to its first letter where that is all that fits; its own alone when not
 /// even that fits.
 fn fitted(job: &Job, name: &str, room: usize) -> String {
     let left = room.saturating_sub(width_of(&job.name) + width_of(" · "));
     match job.project.as_deref() {
-        _ if width_of(name) <= room => name.to_string(),
         Some(project) if name != job.name && left > 0 => format!("{} · {}", shortened(&project_name(project), left), job.name),
         _ => job.name.clone(),
     }

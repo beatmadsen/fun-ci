@@ -72,8 +72,9 @@ pub fn accent(run: &Run) -> Option<[u8; 3]> {
 /// The four marks, two columns apart with a link between each, in the row's tone.
 fn strip(run: &Run, paint: &Paint, tone: &dyn Fn([u8; 3]) -> [u8; 3]) -> Vec<Part> {
     let marks = marks(run, paint.frame.spinner);
-    let track = marks.iter().enumerate().map(|(i, mark)| (2 * i, *mark)).chain(links(&marks).into_iter().enumerate().map(|(i, link)| (2 * i + 1, link)));
-    track.map(|(at, (mark, colour))| (paint.columns.strip + at, mark.to_string(), ink(tone(colour)))).collect()
+    let links = links(&marks);
+    let track = [marks[0], links[0], marks[1], links[1], marks[2], links[2], marks[3]];
+    track.into_iter().enumerate().map(|(at, (mark, colour))| (paint.columns.strip + at, mark.to_string(), ink(tone(colour)))).collect()
 }
 
 /// The branch's name, after its project's in the flat layout, cut to its room.

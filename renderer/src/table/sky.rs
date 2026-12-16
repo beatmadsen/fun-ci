@@ -19,8 +19,8 @@ pub struct Sky;
 
 impl Widget for Sky {
     fn render(self, area: Rect, buf: &mut Buffer) {
-        for (row, y) in (0..).zip(area.top()..area.bottom()) {
-            buf.set_style(Rect { y, height: 1, ..area }, Style::new().bg(shade(row).into()));
+        for (row, line) in (0..).zip(area.rows()) {
+            buf.set_style(line, Style::new().bg(shade(row).into()));
         }
     }
 }

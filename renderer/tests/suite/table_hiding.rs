@@ -4,7 +4,7 @@
 //! hidden, and what a hidden job's row says once they are shown.
 
 use fun_ci_renderer::model::{Board, Job};
-use fun_ci_renderer::table::footer::keys;
+use fun_ci_renderer::table::footer::{fitted, keys, offered};
 use fun_ci_renderer::table::hiding::aside;
 use fun_ci_renderer::table::job_words::{said, said_briefly};
 use serde_json::{Value, json};
@@ -130,4 +130,12 @@ fn cancelling_a_job_names_its_project_too_when_the_board_holds_more_than_one() {
     let board = board(&[job("soak", &json!({"project": "/src/tool", "status": "running"}))], 1, &json!({"confirming": true}));
 
     assert_eq!(keys(&board).question.as_deref(), Some("Cancel tool · soak (9e0b1d4)?"));
+}
+
+#[test]
+fn the_answers_keep_their_words_in_a_footer_they_exactly_fill() {
+    let offer = keys(&board(&[job("soak", &json!({}))], 1, &json!({"hiding": true})));
+    let end = offered(&offer, 0).1;
+
+    assert_eq!(fitted(offer.clone(), 0, end).keys, offer.keys);
 }

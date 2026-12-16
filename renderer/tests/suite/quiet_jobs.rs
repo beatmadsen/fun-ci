@@ -438,3 +438,15 @@ fn a_screen_with_room_for_some_folded_lines_keeps_those_it_has_room_for() {
 
     assert!(grid.text().lines().last().unwrap_or_default().trim_end().ends_with("6 passed not shown"), "{}", grid.text());
 }
+
+/// The cursor's job takes only the room the table can spare at its least,
+/// which keeps the branches that need you.
+#[test]
+fn the_cursor_on_a_job_leaves_the_table_its_least() {
+    let runs = [failed(2, "feat", "/src/app"), passed(1, "main", "/src/app"), passed(3, "fix", "/src/app"), failed(4, "wip", "/src/app")];
+    let jobs = [job("soak", "daily", "failed"), job("mutation", "daily", "passed"), job("bench", "weekly", "passed"),
+                job("lint-all", "weekly", "passed"), job("docs", "daily", "passed")];
+    let grid = shown(&runs, &jobs, Some(4), (120, 21));
+
+    assert!(grid.text().lines().any(|line| unstriped(line).starts_with("feat")), "{}", grid.text());
+}

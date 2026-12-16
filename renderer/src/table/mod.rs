@@ -103,7 +103,7 @@ fn with_jobs<'a>((board, frame): (&Board, Frame), sections: &'a [Section<'a>], (
     let whole = fitted(board, sections, (lead, usize::MAX), frame).0.pieces;
     let apart = |shape: &[Piece]| usize::from(!shape.is_empty() && whole.last() != Some(&Piece::Blank));
     let on_a_job = jobs::lead(board).is_some();
-    let (last, yields) = (shapes.len() - 1, shapes.len() > 1 && !on_a_job);
+    let (last, yields) = (shapes.len() - 1, !on_a_job);
     let beside = if on_a_job { least(board, sections, lead, frame) } else { whole.len() };
     let chosen = shapes.iter().position(|shape| beside + apart(shape) + shape.len() <= room).unwrap_or(last);
     let section = shapes.into_iter().nth(chosen).unwrap_or_default();

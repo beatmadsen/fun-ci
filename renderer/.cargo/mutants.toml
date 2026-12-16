@@ -1,0 +1,27 @@
+# cargo-mutants' settings for the renderer (`rake mutation:rust` and the
+# nightly shards read them).
+#
+# Mutants that can't change what any test or user sees, by name: a change to
+# the code around one renames it, and it is run again. Each says why.
+exclude_re = [
+  # The cast's random choice of a scene: with each of these the picks still
+  # spread over every scene of a pool, and no test may pin which one plays.
+  '^src/animator/cast\.rs:128:19: replace \^= with \|= in Cast::random$',
+  '^src/animator/cast\.rs:128:32: replace << with >> in Cast::random$',
+  '^src/animator/cast\.rs:130:19: replace \^= with \|= in Cast::random$',
+  '^src/animator/cast\.rs:130:32: replace << with >> in Cast::random$',
+  # The block's breath: `play_ms + BREATH_MS` for `play_ms % BREATH_MS` turns
+  # the cosine one whole period further.
+  '^src/table/mod\.rs:181:46: replace % with \+ in paper$',
+  # A card's sides: its own borders are its top and bottom alone, so `^` with
+  # LEFT and RIGHT gives what `|` does.
+  '^src/table/sheet\.rs:57:43: replace \| with \^ in Paper::render$',
+  '^src/table/sheet\.rs:57:59: replace \| with \^ in Paper::render$',
+  # A row's wash: it plays beside the stage effect that starts with it and
+  # ends first (1.4 s, against 3.9 s for a failure's), so whether a wash still
+  # plays never decides whether the console is busy.
+  '^src/animator/playing\.rs:44:58: replace \|\| with && in Playing::busy$',
+  '^src/animator/rows\.rs:63:58: replace \+ with \* in Rows::wash$',
+  '^src/animator/rows\.rs:87:9: replace Rows::washing -> bool with false$',
+  '^src/animator/rows\.rs:96:67: replace > with >= in Rows::draw$',
+]

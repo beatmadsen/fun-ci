@@ -97,6 +97,17 @@ fn a_folded_line_runs_on_past_the_rows_to_the_right_margin() {
     assert!(!line.contains("more"), "{line}");
 }
 
+/// The last branch keeps no room for a count after it: on a screen 120 wide,
+/// a lone name of 79 columns, its tick and its age end where the count would start.
+#[test]
+fn a_folded_line_names_its_last_branch_when_it_fits_whole_without_room_for_a_count() {
+    let name = "x".repeat(79);
+    let runs = [run(30, &name, "passed", &[])];
+    let line = text(&drawn(&Piece::Folded(runs.iter().collect()), None, &[]));
+
+    assert!(line.contains(&name), "{line}");
+}
+
 #[test]
 fn a_folded_line_too_long_for_the_screen_counts_the_branches_it_could_not_name_then_says_passed() {
     let runs: Vec<_> = (0..12).map(|i| run(20 + i, &format!("feature/number-{i}"), "passed", &[])).collect();

@@ -42,9 +42,9 @@ impl Leaders {
     /// none without a legend.
     #[must_use]
     pub fn over(pieces: &[Piece], column: usize) -> Option<Self> {
-        let first = pieces.iter().rposition(|piece| matches!(piece, Piece::Legend(_)))? + 1;
+        let legend = pieces.iter().rposition(|piece| matches!(piece, Piece::Legend(_)))?;
         let end = pieces.iter().rposition(|piece| matches!(piece, Piece::Row(_) | Piece::Folded(_)))?;
-        let lines = |kind: fn(&Piece) -> bool| (first..end).filter(|at| kind(&pieces[*at])).map(line).collect();
+        let lines = |kind: fn(&Piece) -> bool| (legend..end).filter(|at| kind(&pieces[*at])).map(line).collect();
         Some(Self { lines: lines(blank), labels: lines(label), column: line(column), colour: colour() })
     }
 

@@ -40,17 +40,21 @@ const APART: &str = " · ";
 /// stage `n`'s name over its own, and what it is for if the screen has room.
 #[must_use]
 pub fn legend(n: usize, paint: &Paint) -> Vec<Part> {
-    let at = |i: usize| paint.columns.strip + 2 * i;
-    let mut parts: Vec<Part> = (0..n).map(|i| (at(i), "│".to_string(), ink(leaders::colour()))).collect();
+    let mut parts: Vec<Part> = (0..n).map(|i| (at(i, paint), "│".to_string(), ink(leaders::colour()))).collect();
     let name = stage_name(STAGES[n]).to_string();
-    let after = at(n) + columns(&name);
-    parts.push((at(n), name, ink(LABEL).bold()));
+    let after = at(n, paint) + columns(&name);
+    parts.push((at(n, paint), name, ink(LABEL).bold()));
     parts.extend(described(paint).then(|| (after, format!("{APART}{}", PURPOSES[n]), ink(NOTE).italic())));
     parts
 }
 
+/// The column of stage `i`'s mark, where its name starts in the legend.
+fn at(i: usize, paint: &Paint) -> usize {
+    paint.columns.strip + 2 * i
+}
+
 /// Whether every stage's description fits on the screen beside its name.
 fn described(paint: &Paint) -> bool {
-    let end = |i: usize| paint.columns.strip + 2 * i + columns(stage_name(STAGES[i])) + columns(APART) + columns(PURPOSES[i]);
+    let end = |i: usize| at(i, paint) + columns(stage_name(STAGES[i])) + columns(APART) + columns(PURPOSES[i]);
     (0..STAGES.len()).all(|i| end(i) + paint.columns.margin <= usize::from(paint.frame.width))
 }

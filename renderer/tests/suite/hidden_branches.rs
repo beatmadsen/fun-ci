@@ -55,6 +55,13 @@ fn hiding_a_branch_asks_about_it_by_name() {
 }
 
 #[test]
+fn hiding_a_branch_on_a_board_of_several_projects_asks_about_it_after_its_project() {
+    let grid = shown(&[failed(2, "feat", "/src/app"), passed(1, "main", "/src/web")], &json!({"cursor": 0, "hiding": true}), (120, 40));
+
+    assert!(footer(&grid).contains("Hide app · feat?"), "{}", grid.text());
+}
+
+#[test]
 fn a_hidden_branch_s_row_says_how_it_was_hidden() {
     let grid = shown(&feat_hidden_and_main(), &json!({"hidden_rows": 1}), (120, 40));
 

@@ -116,9 +116,7 @@ fn glow() -> Effect {
         let middle = context.alpha() * (width + 2.0 * BAND) - BAND + f32::from(context.area.x);
         for (at, cell) in cells {
             let near = 1.0 - ((f32::from(at.x) - middle).abs() / BAND).min(1.0);
-            if near > 0.0 {
-                cell.set_fg(lifted(cell.fg, (near * near * LIFTS).ceil() / LIFTS * LIFT));
-            }
+            cell.set_fg(lifted(cell.fg, (near * near * LIFTS).ceil() / LIFTS * LIFT));
         }
     }))
 }

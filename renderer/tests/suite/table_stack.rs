@@ -108,6 +108,13 @@ fn without_passed_lines_the_folded_line_is_left_out() {
 }
 
 #[test]
+fn a_project_folded_away_whole_takes_no_line() {
+    let runs = [run(1, "/a", "failed"), run(2, "/b", "passed"), run(3, "/b", "passed")];
+
+    assert_eq!(kinds(&runs, Rung { passed: 1, ..FOLDED }), ["blank", "label a", "blank", "row 1", "blank"]);
+}
+
+#[test]
 fn a_flat_table_has_neither_labels_nor_a_blank_line_on_top() {
     let runs = [run(1, "/a", "passed"), run(2, "/b", "passed")];
 

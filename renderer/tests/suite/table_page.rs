@@ -54,3 +54,17 @@ fn with_no_line_to_spare_the_note_is_the_last() {
 
     assert!(lines[9].contains("trunk last fetched"), "{lines:?}");
 }
+
+fn still_board() -> Board {
+    let run = json!({"id": 1, "sha": "0", "branch": "b", "status": "passed", "updated_at": 0, "stages": []});
+    serde_json::from_value(json!({"now": 0, "runs": [run]})).unwrap()
+}
+
+/// Under a table of one line, in a page of four, the line after the table
+/// and the one above the footer are not open: the third line is all there is.
+#[test]
+fn the_firefly_keeps_a_line_clear_of_the_table() {
+    let lines = page(&still_board(), &drawn(1, None), frame(), 4);
+
+    assert_eq!(lines.iter().position(|line| line.to_string().contains('•')), Some(2));
+}
