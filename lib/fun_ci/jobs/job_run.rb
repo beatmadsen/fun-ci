@@ -6,6 +6,7 @@ require_relative "locks"
 require_relative "site"
 require_relative "../persistence/job_runs"
 require_relative "../persistence/job_recorder"
+require_relative "../pipeline/trigger_params"
 
 module FunCi
   module Jobs
@@ -43,18 +44,36 @@ module FunCi
       def claimed(slot, at)
         runs.died(@job.name)
         now = @site.clock.call
-        waits = at > now
-        id = runs.claim(@job, commit: @commit.to_h, lock_file: slot.lock_file, now: now) do |run|
-          scheduled(run, at) if waits
-        end
-        id && (!waits || turn_came?(id, at - now) ? @execution.run(slot, id, @commit) : id)
+        at > now ? waited(slot, at, now) : at_once(slot, now)
       end
 
-      # Waits `seconds` for the run's turn, the lock held; false when it was
-      # cancelled meanwhile.
-      def turn_came?(id, seconds)
+      def at_once(slot, now)
+        commit = head
+        id = runs.claim(@job, commit: commit.to_h, lock_file: slot.lock_file, now: now)
+        id && @execution.run(slot, id, commit)
+      end
+
+      def waited(slot, at, now)
+        id = runs.claim(@job, commit: @commit.to_h, lock_file: slot.lock_file, now: now) { |run| scheduled(run, at) }
+        id && turn(slot, id, at - now)
+      end
+
+      # Waits `seconds` for the run's turn, the lock held, then runs the
+      # branch's head unless the run was cancelled meanwhile.
+      def turn(slot, id, seconds)
         @site.wait.call(seconds)
-        runs.start_turn(id, @site.clock.call).positive?
+        commit = head
+        began = runs.start_turn(id, @site.clock.call, commit.sha).positive?
+        began ? @execution.run(slot, id, commit) : id
+      end
+
+      # The branch's head as git has it now (AT-13.35); the commit that
+      # started the job on a detached HEAD, or once its branch is gone.
+      def head
+        return @commit if @commit.branch == Pipeline::Commit::DETACHED
+
+        sha = @site.worktrees.head(@commit.branch)
+        sha ? Pipeline::Commit.new(sha: sha, branch: @commit.branch) : @commit
       end
 
       # Scheduled from the moment it is claimed, and this process recorded, so

@@ -9,6 +9,7 @@ require "fun_ci/persistence/job_runs"
 # AT-13.28): that it was scheduled, and when it starts, then that it started.
 class TestAgentEventsJobsScheduled < Minitest::Test
   SHA = "9e0b1d4a3f7c01e9b2d4c6f8a1b3c5d7e9f0a2b4"
+  HEAD = "4c2a7e9b1d3f5a7c9e1b3d5f7a9c1e3b5d7f9a1c"
   WAITING = JobRecording::JobRunFacts.new(status: "scheduled", ago: -480, seconds: nil)
 
   def setup
@@ -42,14 +43,26 @@ class TestAgentEventsJobsScheduled < Minitest::Test
   end
 
   def test_should_say_a_waiting_job_started_once_its_turn_came
-    @client.clock.then_do { FunCi::Persistence::JobRuns.new(@client.db, @client.job_checkout).start_turn(@id, Time.now) }
+    @client.clock.then_do { start_turn_on(SHA) }
     @client.clock.then_do { raise Interrupt }
     @client.events("--follow")
 
     assert_equal %w[job_scheduled job_started], names
   end
 
+  # It runs its branch's head as it starts, which may be a newer commit (AT-13.35).
+  def test_should_say_which_commit_a_waiting_job_started_on
+    @client.clock.then_do { start_turn_on(HEAD) }
+    @client.clock.then_do { raise Interrupt }
+    @client.events("--follow")
+
+    assert_equal HEAD, events.last["commit"]
+  end
+
   private
+
+  def start_turn_on(sha) = job_runs.start_turn(@id, Time.now, sha)
+  def job_runs = FunCi::Persistence::JobRuns.new(@client.db, @client.job_checkout)
 
   def events = @client.stdout.lines.map { |line| JSON.parse(line) }
   def names = events.map { |event| event["event"] }

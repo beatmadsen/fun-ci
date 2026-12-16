@@ -39,12 +39,22 @@ module FunCi
         end
       end
 
-      # Records the claimed run `id` waiting its turn to start at `at` (Jobs::Schedule).
-      def wait_until(id, at) = update(id, "scheduled", at, "status = 'running'")
+      # Records the claimed run `id` waiting its turn to start at `at`
+      # (Jobs::Schedule). A run began once it runs: began_at says when, and is
+      # none while it waits its turn.
+      def wait_until(id, at)
+        changed("status = 'scheduled', started_at = ?, began_at = NULL WHERE id = ? AND status = 'running'",
+                [stamp(at), id])
+      end
 
-      # Records the run `id` running from `now`, its turn come, and answers how
-      # many runs that was: none when it was cancelled while it waited.
-      def start_turn(id, now) = update(id, "running", now, "status = 'scheduled'")
+      # Records the run `id` running from `now`, its turn come, testing the
+      # commit `sha` (its branch's head by then), and answers how many runs
+      # that was: none when it was cancelled while it waited, which keeps the
+      # commit that started it.
+      def start_turn(id, now, sha)
+        changed("status = 'running', started_at = ?, began_at = ?, commit_hash = ? " \
+                "WHERE id = ? AND status = 'scheduled'", [stamp(now), stamp(now), sha, id])
+      end
 
       # The repository's newest job runs, newest first.
       def recent(limit:) = query("#{OWN} ORDER BY id DESC LIMIT ?", *own, limit)
@@ -70,11 +80,8 @@ module FunCi
         then_record&.call(id)
       end
 
-      # A run began once it runs: began_at says when, and is none while it waits its turn.
-      def update(id, status, at, was)
-        began = stamp(at) if status == "running"
-        @db.execute("UPDATE job_runs SET status = ?, started_at = ?, began_at = ? WHERE id = ? AND #{was}",
-                    [status, stamp(at), began, id])
+      def changed(assignments, params)
+        @db.execute("UPDATE job_runs SET #{assignments}", params)
         @db.changes
       end
 

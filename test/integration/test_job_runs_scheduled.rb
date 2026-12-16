@@ -16,12 +16,14 @@ class TestJobRunsScheduled < Minitest::Test
 
   NOW = Time.utc(2026, 10, 2, 12)
   LATER = NOW + 600
+  STARTED_BY = "a" * 40
+  HEAD = "b" * 40
   SOAK = FunCi::Jobs::Job.new(name: "soak", cadence: "weekly", script: "/p/.fun-ci/weekly/soak.sh")
 
   def setup
     setup_test_db
     @runs = FunCi::Persistence::JobRuns.new(@db, JobCheckout.of("/p"))
-    @id = @runs.claim(SOAK, commit: { sha: "a" * 40, branch: "main" }, lock_file: "/soak.lock", now: NOW)
+    @id = @runs.claim(SOAK, commit: { sha: STARTED_BY, branch: "main" }, lock_file: "/soak.lock", now: NOW)
     @runs.wait_until(@id, LATER)
   end
 
@@ -41,13 +43,13 @@ class TestJobRunsScheduled < Minitest::Test
   end
 
   def test_should_record_a_scheduled_run_running_once_it_begins
-    @runs.start_turn(@id, LATER + 3)
+    @runs.start_turn(@id, LATER + 3, HEAD)
 
     assert_equal "running", latest[:status]
   end
 
   def test_should_record_when_a_scheduled_run_began
-    @runs.start_turn(@id, LATER + 3)
+    @runs.start_turn(@id, LATER + 3, HEAD)
 
     assert_equal LATER + 3, Time.parse(latest[:started_at])
   end
@@ -55,14 +57,27 @@ class TestJobRunsScheduled < Minitest::Test
   def test_should_not_begin_a_run_cancelled_while_it_waited
     FunCi::Persistence::ActiveJobs.cancelled(@db, @id)
 
-    assert_equal 0, @runs.start_turn(@id, LATER)
+    assert_equal 0, @runs.start_turn(@id, LATER, HEAD)
   end
 
   def test_should_leave_a_run_cancelled_while_it_waited_cancelled
     FunCi::Persistence::ActiveJobs.cancelled(@db, @id)
-    @runs.start_turn(@id, LATER)
+    @runs.start_turn(@id, LATER, HEAD)
 
     assert_equal "cancelled", latest[:status]
+  end
+
+  def test_should_record_the_commit_a_scheduled_run_began_on
+    @runs.start_turn(@id, LATER + 3, HEAD)
+
+    assert_equal HEAD, latest[:commit_hash]
+  end
+
+  def test_should_keep_the_commit_that_started_a_run_cancelled_while_it_waited
+    FunCi::Persistence::ActiveJobs.cancelled(@db, @id)
+    @runs.start_turn(@id, LATER, HEAD)
+
+    assert_equal STARTED_BY, latest[:commit_hash]
   end
 
   def test_should_find_a_scheduled_run_to_cancel

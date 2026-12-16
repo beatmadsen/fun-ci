@@ -38,7 +38,7 @@ class TestJobVisibilityTurns < Minitest::Test
     snooze
     id = start_a_run(SNOOZED + 60)
     @runs.wait_until(id, SNOOZED + 600)
-    @runs.start_turn(id, SNOOZED + 600)
+    @runs.start_turn(id, SNOOZED + 600, COMMIT[:sha])
 
     assert_empty @visibility.hidden(JobCheckout.of("/p"))
   end
