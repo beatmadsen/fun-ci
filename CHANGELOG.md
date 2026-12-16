@@ -107,6 +107,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   an agent makes for a task, used to find every job never run and start it
   again. `fun-ci jobs`, `status`, `events` and the console show the job's
   latest run in any checkout of the repository.
+- A daily or weekly job is a script its commit holds, as a stage is. A script
+  you haven't committed is no job. No commit starts it, `fun-ci jobs`,
+  `status`, `why --job`, `cancel --job` and the console leave it out, and
+  `fun-ci check` warns of it and still passes. Before, an untracked
+  `.fun-ci/daily/<name>.sh` was listed as due, and the next commit, by anyone,
+  ran it. A job whose commit keeps `.fun-ci/` without its script, or with it
+  not executable, runs nothing and is due again, and `fun-ci why --job` says
+  why it didn't run. A project that keeps `.fun-ci/` out of git still runs the
+  scripts in its folders.
+- A daily or weekly job tests its branch's newest commit as it starts. Before,
+  a job that waited its turn ran the commit that started it, hours old. One
+  waited eleven hours and tested a commit fourteen behind its branch. On a
+  detached HEAD, or once the branch is gone, it runs the commit that started
+  it. While it waits, `fun-ci jobs`, `why --job` and the console name its
+  branch alone, and `jobs --json` gives `commit.sha` null. `status` lists it
+  under the commit that started it, and `fun-ci events` gives `job_scheduled`
+  that commit and `job_started` the one it runs.
 - The evidence of a failed stage in a run beyond the newest 50 of a checkout
   is dropped with the run's output. It was kept, and grew the database.
 - The console's log, `.fun-ci/console.log`, no longer grows without end: past

@@ -561,9 +561,36 @@ weekly jobs).
   due jobs, so the hooks people already installed start them. A project nobody
   commits to runs none. *Revisit if* people want checks on projects they no
   longer touch.
+- **A job is the script its commit holds, as a stage is.** A field report:
+  a job ran the commit's copy of its script when the commit had one and the
+  project's file otherwise, and the post-commit run listed the working tree's
+  scripts, so an untracked `.fun-ci/daily/<name>.sh` ran on the next commit,
+  anyone's. `Jobs::Committed` lists a commit's jobs with one
+  `git ls-tree -r -z <sha> -- .fun-ci/`, judged by the rules `Jobs::Folders`
+  applies to the working tree (`DiskScripts`): mode 100755 is executable, and
+  so is a link, since the worktree's own check decides whether a link runs.
+  `Jobs::JobExecution` runs only its worktree's copy, or nothing: where the
+  commit keeps `.fun-ci/` without the script, or with it not executable, the
+  run is recorded cancelled with a `not run` fact, which `why --job` prints and
+  `why --job --json` gives as `evidence`, where it said `no_evidence:
+  cancelled`. `schema` stays 1: no field is added or renamed, and exactly one
+  of the two is set. A commit with nothing under `.fun-ci/`, or one git can't
+  read, has the working tree's scripts, as a run's stages do
+  (`Trigger#config_for`). The agent commands read HEAD's jobs, from the
+  repository's top folder, as an agent runs from any folder of the project,
+  and `cancel --job` refuses a script HEAD lacks. `check` warns by the same
+  rule and passes, since such a script stops no run, and warns only where the
+  trigger would also skip the script: a project whose commits keep nothing
+  under `.fun-ci/` has the scripts in its folders as jobs. *Rejected:*
+  recording the run failed (the job isn't broken, only absent, and a failure
+  would need you); the working tree's file when the commit lacks one (the
+  defect).
 - **Due jobs take turns, and each job's own process waits for its turn.**
   `Jobs::Schedule` gives each job a commit starts its start, a day shared
-  evenly among the project's jobs apart (or `job_spacing`), and after the
+  evenly among the project's jobs apart (or `job_spacing`, from the checkout's
+  own `.fun-ci/config`, as `worktree_slots`, `clean` and `trunk` are: they say
+  how this machine runs the project, while a job's script comes from the
+  commit it runs), and after the
   project's latest job still running or waiting. Each is due again a period
   after its own start, so the spread holds from day to day. The forked job
   process claims the run, records it `scheduled` from its start, and waits
@@ -586,6 +613,21 @@ weekly jobs).
   beside clamped processes ran about nine times slower, which is why the slow
   suite is not clamped. On Linux, nice 19 on the busy processes left a stage
   close to its time alone, and nice 10 on the stage still put it ahead of them.
+- **A job runs its branch's head as git has it when the job starts.** A field
+  report: a job waited eleven hours for its turn and tested a commit fourteen
+  behind its branch. `Pipeline::Worktrees#head` reads `refs/heads/<branch>`
+  alone, by one rule whether the job starts at once or after waiting; on a
+  detached HEAD, or once the branch is gone, the job runs the commit that
+  started it. A waiting run is recorded with the commit that started it (so
+  `status` lists it there, and `events` gives `job_scheduled` that commit);
+  its turn sets running, the start times and the commit it runs in one UPDATE
+  guarded by `status = 'scheduled'`, so a cancel during the wait wins, and from
+  then on the row names the commit it runs, which `job_started` gives. While it
+  waits, the branch alone is named by `jobs`, its JSON (`commit.sha` null), `why
+  --job` and the console (no `sha` in `board`). *Rejected:* the commit that
+  started it (the first design's choice); `Persistence::Arrival`, fun-ci's own idea of the branch's order, which
+  misses commits made without the hook; the newest commit whose stages passed,
+  which ties jobs to runs; reading the head only after a wait.
 - **Due is read from the repository's latest run alone**: none, cancelled, or
   started a period (24 h, 7 days) ago. A cancelled run doesn't count as a run,
   so cancelling is how a developer asks for another. A run names the
@@ -619,6 +661,17 @@ weekly jobs).
 - **Ruby decides the job section, the renderer draws it.** `board` carries
   `jobs` in the order shown, each with its words' facts (status, commit,
   branch, times, when due); the cursor indexes runs, then jobs.
+- **The console's jobs are those of each project's newest run's commit, asked
+  of git once per commit.** The console polls every second per project, so it
+  can't ask git each time. `BoardData` takes each project's newest run among
+  the rows it read (a page in view, plus the hidden branches it read: a hidden
+  branch's run counts as any other, so hiding a branch changes no list);
+  `Console::CheckoutLookup#jobs` asks git once and keeps the answer until that
+  project's newest commit changes; a project whose folder is gone has none.
+  When the project's newest branch is beyond the rows read (more branches need
+  you than a page holds), the console lists the jobs of the newest commit read.
+  *Rejected:* asking HEAD once a session, which misses a job committed while
+  the console is open; the working tree's scripts (the defect).
 - **Which jobs the console hides is kept in the database, per machine**
   (`hidden_jobs`, read by `Persistence::JobVisibility`, and `hidden_branches`,
   read by `Persistence::BranchVisibility`): one row a job or a branch, with
@@ -631,7 +684,8 @@ weekly jobs).
   its turn never began. A run cancelled once running did begin, unlike `Due`'s
   rule, where a cancelled run doesn't count: the job came back into view
   running, and putting it out of view again when that run is cancelled made it
-  come and go. Runs fun-ci 2.4.0 and earlier kept have no `began_at`; those
+  come and go. A run that ran nothing, as its commit lacked the script, began,
+  and ends a snooze as a run cancelled while running does. Runs fun-ci 2.4.0 and earlier kept have no `began_at`; those
   that ran or are running began when they started. That is
   asked of `job_runs` in the query that lists the hidden jobs, not noted when
   the console sees the run, so it holds when no console was open while the

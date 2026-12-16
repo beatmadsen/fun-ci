@@ -209,16 +209,27 @@ status, no streak and no exit code; it has its own section in the console.
   argument, its exit code decides pass or fail, and `FUN_CI_JOB` names it.
   Nothing else is configured. Two jobs may not share a name, and
   `fun-ci check` says so, and lists each job with how often it runs.
+  A job, like a stage's script, is the commit's: a script you haven't
+  committed is no job, and `fun-ci check` warns of it. A project that keeps
+  `.fun-ci/` out of git has the scripts in its folders as its jobs, as its
+  stages are.
 - Commits start jobs. When the post-commit hook runs a pipeline, it also
-  starts each of that project's jobs that is due, each in a process of its
-  own beside the pipeline, testing the commit just made, on whatever branch.
+  starts each due job that commit holds, each in a process of its own beside
+  the pipeline, on the commit's branch. A job tests its branch's newest
+  commit as it starts, so one that waited its turn tests the branch as it is
+  then; on a detached HEAD, or once the branch is gone, it tests the commit
+  that started it. A commit that keeps `.fun-ci/` without the job's script, or
+  with it not executable, runs nothing: the run is recorded cancelled, the job
+  is due again, and `fun-ci why --job` says why it didn't run.
   They take turns: the first starts at once and each next one a day shared
   evenly among the project's jobs later (six hours for four jobs), or
   `job_spacing` later if `.fun-ci/config` gives one (0 starts them together),
   and no sooner than that after the project's latest job still running or
   waiting, so a day's jobs spread their work over the day. A job waiting
   its turn is `scheduled`: the console and the agent commands say when it
-  starts, it is neither due nor started twice, and it can be cancelled.
+  starts, `jobs`, `why --job` and the console name its branch alone, as the
+  commit it tests isn't known until it starts, it is neither due nor started
+  twice, and it can be cancelled.
   A job is due when it has never run, when its latest run was cancelled, or
   when its latest run started at least a day ago (daily) or a week ago
   (weekly). That is its latest run in any checkout of the repository, so a
@@ -250,9 +261,11 @@ status, no streak and no exit code; it has its own section in the console.
 - A failed job keeps its evidence the way a failed stage does, with
   `evidence: jobs: <name>:` in `.fun-ci/config` for what else to keep. Each
   job keeps its 10 newest runs.
-- An agent asks about jobs as about runs: `fun-ci jobs` lists them, `fun-ci
-  why --job NAME` prints what was kept about one's latest run, `status` names
-  the jobs whose latest run tested the commit and those failing on another,
+- An agent asks about jobs as about runs: `fun-ci jobs` lists the jobs HEAD
+  holds, `fun-ci why --job NAME` prints what was kept about one's latest run
+  (or why it didn't run), `status` names the jobs whose latest run tested the
+  commit, those waiting their turn after the commit started them, and those
+  failing on another,
   `events` says when a job is scheduled, starts and finishes, and `cancel
   --job NAME` cancels one. A job's name is letters,
   digits, `.`, `_` and `-`, so the commands that name it can be pasted. None of them waits for a job or changes a verdict: a
@@ -456,6 +469,8 @@ each project's branches sit under the project's name, one row per branch:
       lint-deep     daily   ◌  due · runs on your next commit
   ```
 
+  The section holds the jobs each project's newest commit on the board holds,
+  so a script not yet committed has no row.
   A job's row reads like a branch's: its name, how often it runs, one mark
   in the stage marks' shapes and colours, what happened with the branch and
   commit it tested, and when. Its stripe is coral, amber or blue, as a
@@ -465,7 +480,7 @@ each project's branches sit under the project's name, one row per branch:
   first (`fun-ci · soak`), cut where the column is too narrow for both
   (`fun-c… · soak`, down to `f · soak`), and only where not even that fits
   the job's own name alone; the questions that hide or cancel a job name it the same way. The rows go failed, ran out of time,
-  running, waiting its turn (`starts in 6h on main 3a1f9c2`), due, passed. When nothing in the section needs you or runs, it
+  running, waiting its turn (`starts in 6h on main`, with no commit, as it runs its branch's head when its turn comes), due, passed. When nothing in the section needs you or runs, it
   folds into one pale line, `4 passed · mutation due in 6h`; on a short
   screen it gives up its lines before any branch does, keeping one,
   `daily & weekly: 1 failed, 3 passed`, until that one would cost a branch
@@ -581,6 +596,8 @@ digging into internals: the cause obvious, the next step clear.
 | A stage overruns its budget | `Fast suite killed -- exceeded 10s time budget.` and advice on what to do | non-zero |
 | fun-ci isn't installed | The hook says so and how to install it; the commit or push goes ahead | 0 |
 | No `.fun-ci/`, or a script missing or not executable | `fun-ci: ...` naming the problem, then `Commit will proceed without CI.` | 0 |
+| A job script HEAD doesn't hold as an executable file, in a project whose commits keep `.fun-ci/` | `check` warns `Warning: .fun-ci/daily/x.sh is in no commit as an executable script, so no commit runs the job x: commit it`; it passes, and no commit starts the job | 0 |
+| A job whose commit keeps `.fun-ci/` without its script | Nothing runs; the run is recorded cancelled, so the job is due again, and `fun-ci why --job NAME` says `It didn't run: <sha> holds no .fun-ci/daily/x.sh; it runs again on the next commit.` | the pipeline's own |
 | A wrong `worktree_slots`, `job_spacing` or `clean` in `.fun-ci/config`, or YAML it can't read | `fun-ci: .fun-ci/config ...` naming it; each setting it spoils takes its default and the run goes ahead | the pipeline's own |
 | The commit doesn't exist | `fun-ci: commit <sha> not found in this repository.` | non-zero |
 | The commit or branch is missing | `fun-ci: commit hash and branch name are required.` and the usage | non-zero |

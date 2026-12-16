@@ -1325,10 +1325,11 @@ own `.fun-ci/daily/` and `.fun-ci/weekly/` (process).
 nothing and is recorded cancelled, due again on the next commit, and
 `why --job` says why it didn't run.
 **And** a project that keeps `.fun-ci/` out of git has the scripts in its own
-folders as its jobs, as its stages are.
+folders as its jobs, as its stages are, and `check` warns of none of them.
 **And** `jobs`, `status`, `why --job` and `cancel --job` know HEAD's jobs, and
-the console HEAD's as of the project's newest run, so none names `x`; `check`
-warns that `x` is in no commit, and still passes (process).
+the console those of the commit of each project's newest run on the board,
+asked of git once per commit, so none names `x`; `check` warns that `x` is in
+no commit, and still passes (process).
 *Note:* an uncommitted script was listed `due  never ran  runs on the next
 commit`, and the next commit, by anyone, would have run it.
 
