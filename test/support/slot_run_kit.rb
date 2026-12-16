@@ -27,7 +27,7 @@ module SlotRunKit
   # suite, and a FakeRecorder.
   def slot_run(slot, io: quiet_io, **seams)
     defaults = { command_runner: scripted_runner, background_launcher: noop_launcher, recorder: FakeRecorder.new,
-                 stage_dir: -> { FakeStageDir.new }, slow_turns: FakeSlowTurns.new }
+                 stage_dir: -> { FakeStageDir.new }, slow_turns: FakeSlowTurns.new, clock: -> { 0 } }
     FunCi::Pipeline::SlotRun.new(commit: FunCi::Pipeline::Commit.new(sha: "abc1234", branch: "main"), io: io,
                                  seams: FunCi::Pipeline::Seams.new(**defaults, **seams), slot: slot)
   end

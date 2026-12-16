@@ -51,6 +51,14 @@ class TestExtractCommand < Minitest::Test
     assert_equal(%w[grep output-tail], excerpts.map { |excerpt| excerpt["extractor"] })
   end
 
+  def test_should_say_an_entry_did_not_run_once_the_evidence_budget_ran_out
+    seconds = 0
+    extract("fast", "--output", "failing-run.log", "--json", clock: -> { seconds += 10 })
+
+    assert_includes JSON.parse(@stdout.string).dig("evidence", "problems"),
+                    { "extractor" => "grep", "message" => "not run: the evidence budget of 2.0s ran out" }
+  end
+
   def test_should_say_there_was_no_process_group_after_an_overrun
     extract("fast", "--output", "failing-run.log", "--timed-out")
 
@@ -116,9 +124,10 @@ class TestExtractCommand < Minitest::Test
 
   private
 
-  def extract(*args)
+  # clock: the evidence budget's, which stands still unless a test moves it.
+  def extract(*args, clock: -> { 0 })
     @stdout = StringIO.new
     io = FunCi::Pipeline::Io.new(stdout: @stdout, stderr: @stdout)
-    FunCi::Evidence::ExtractCommand.new(@project, io).run(args)
+    FunCi::Evidence::ExtractCommand.new(@project, io, clock: clock).run(args)
   end
 end

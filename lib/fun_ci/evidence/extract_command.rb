@@ -22,9 +22,11 @@ module FunCi
                    value: "none, so files are read whole and every watched file counts as changed" }.freeze
       NO_GROUP = { name: "process group", value: "none, so entries with on: overrun don't run" }.freeze
 
-      def initialize(dir, io)
+      # clock: seconds, for the evidence budget.
+      def initialize(dir, io, clock: Collector::MONOTONIC)
         @dir = dir
         @io = io
+        @clock = clock
       end
 
       def run(args)
@@ -42,7 +44,7 @@ module FunCi
       def collect(options, scratch)
         sources = Sources.new(stage: options.stage, worktree: @dir, stage_dir: SavedRun.new(scratch),
                               environment: ENV.to_h)
-        collector = Collector.new(sources, settings: Settings.load(File.join(@dir, ".fun-ci", "config")),
+        collector = Collector.new(sources, settings: Settings.load(File.join(@dir, ".fun-ci", "config")), clock: @clock,
                                            commands: CommandRunner.new(dir: @dir, scratch: scratch))
         noted(collector.collect(output(options), outcome(options)), options)
       end

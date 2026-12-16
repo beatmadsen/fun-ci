@@ -7,6 +7,7 @@ require_relative "spawn_guard"
 require_relative "minitest_guards"
 require_relative "process_leak_guard"
 require_relative "self_signal_guard"
+require_relative "wall_clock_guard"
 
 # Installs every guard of a test run. Their order counts:
 # - ProcessLeakGuard comes after ConfinementGuard, since it watches the temp
@@ -24,12 +25,8 @@ module GuardInstallation
   end
 
   def self.install_guards
-    ConfinementGuard.install
-    StrayStderrGuard.install
-    SqliteConnectionGuard.install
-    SpawnGuard.install
-    SelfSignalGuard.install
-    MinitestGuards.install
+    [ConfinementGuard, StrayStderrGuard, SqliteConnectionGuard, SpawnGuard, SelfSignalGuard, WallClockGuard,
+     MinitestGuards].each(&:install)
     ProcessLeakGuard.install(ConfinementGuard.roots)
   end
 

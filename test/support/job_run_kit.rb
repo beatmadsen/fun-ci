@@ -52,7 +52,7 @@ module JobRunKit
 
   def run_job(runner: ->(_cmd) { PASSED }, job: self.job, time_budgets: {})
     seams = FunCi::Pipeline::Seams.new(command_runner: runner, stage_dir: -> { FakeStageDir.new }, environment: {},
-                                       time_budgets: time_budgets)
+                                       time_budgets: time_budgets, clock: -> { 0 })
     FunCi::Jobs::JobRun.new(job, FunCi::Pipeline::Commit.new(sha: SHA, branch: "main"), site, seams).start
   end
 

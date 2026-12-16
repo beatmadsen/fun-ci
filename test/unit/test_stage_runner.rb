@@ -9,14 +9,14 @@ STAGE_COMMIT = FunCi::Pipeline::Commit.new(sha: "abc123", branch: "main") unless
 class TestStageRunnerDefaults < Minitest::Test
   def test_records_nothing_when_built_without_a_recorder
     runner = FunCi::Pipeline::StageRunner.new(commit: STAGE_COMMIT, stdout: StringIO.new,
-                                              seams: FunCi::Pipeline::Seams.new(command_runner: passing_runner))
+                                              seams: seams_for(passing_runner))
 
     assert runner.passes?(config, "lint")
   end
 
   def test_a_stage_without_a_budget_of_its_own_gets_the_default_one
     stdout = StringIO.new
-    seams = FunCi::Pipeline::Seams.new(command_runner: ->(_cmd) { raise Timeout::Error })
+    seams = seams_for(->(_cmd) { raise Timeout::Error })
     FunCi::Pipeline::StageRunner.new(commit: STAGE_COMMIT, stdout: stdout, seams: seams).passes?(config, "fast")
 
     assert_match(/exceeded 10s time budget/, stdout.string)
@@ -24,7 +24,7 @@ class TestStageRunnerDefaults < Minitest::Test
 
   def test_a_stage_over_budget_is_told_how_to_get_back_under_it
     stdout = StringIO.new
-    seams = FunCi::Pipeline::Seams.new(command_runner: ->(_cmd) { raise Timeout::Error })
+    seams = seams_for(->(_cmd) { raise Timeout::Error })
     FunCi::Pipeline::StageRunner.new(commit: STAGE_COMMIT, stdout: stdout, seams: seams).passes?(config, "fast")
 
     assert_includes stdout.string, "Your fast tests have gotten too slow. Split or speed them up."
@@ -32,7 +32,7 @@ class TestStageRunnerDefaults < Minitest::Test
 
   def test_runs_the_stage_s_script_with_the_commit_hash_as_its_argument
     commands = []
-    seams = FunCi::Pipeline::Seams.new(command_runner: ->(cmd) { (commands << cmd) && ["", FakeStatus.new(true, 0)] })
+    seams = seams_for(->(cmd) { (commands << cmd) && ["", FakeStatus.new(true, 0)] })
     FunCi::Pipeline::StageRunner.new(commit: STAGE_COMMIT, stdout: StringIO.new, seams: seams).passes?(config, "lint")
 
     assert_equal ["lint.sh abc123"], commands
@@ -40,7 +40,7 @@ class TestStageRunnerDefaults < Minitest::Test
 
   def test_records_the_process_the_stage_s_script_runs_in
     recorder = FakeRecorder.new
-    seams = FunCi::Pipeline::Seams.new(command_runner: runner_starting(4242), recorder: recorder)
+    seams = seams_for(runner_starting(4242), recorder: recorder)
     FunCi::Pipeline::StageRunner.new(commit: STAGE_COMMIT, stdout: StringIO.new, seams: seams).passes?(config, "lint")
 
     assert_includes recorder.calls, [:stage_process, 1, 4242]
@@ -48,14 +48,14 @@ class TestStageRunnerDefaults < Minitest::Test
 
   def test_records_the_stage_starting
     recorder = FakeRecorder.new
-    seams = FunCi::Pipeline::Seams.new(command_runner: passing_runner, recorder: recorder)
+    seams = seams_for(passing_runner, recorder: recorder)
     FunCi::Pipeline::StageRunner.new(commit: STAGE_COMMIT, stdout: StringIO.new, seams: seams).passes?(config, "lint")
 
     assert_equal [:start_stage, "lint"], recorder.calls.first
   end
 
   def test_a_stage_over_budget_fails
-    seams = FunCi::Pipeline::Seams.new(command_runner: ->(_cmd) { raise Timeout::Error })
+    seams = seams_for(->(_cmd) { raise Timeout::Error })
 
     refute FunCi::Pipeline::StageRunner.new(commit: STAGE_COMMIT, stdout: StringIO.new, seams: seams).passes?(config,
                                                                                                               "lint")
@@ -63,7 +63,7 @@ class TestStageRunnerDefaults < Minitest::Test
 
   def test_a_stage_over_budget_is_recorded_as_timed_out
     recorder = FakeRecorder.new
-    seams = FunCi::Pipeline::Seams.new(command_runner: ->(_cmd) { raise Timeout::Error }, recorder: recorder)
+    seams = seams_for(->(_cmd) { raise Timeout::Error }, recorder: recorder)
     FunCi::Pipeline::StageRunner.new(commit: STAGE_COMMIT, stdout: StringIO.new, seams: seams).passes?(config, "lint")
 
     assert_equal [:end_stage, 1, "timed_out"], recorder.calls.last
@@ -94,13 +94,16 @@ class TestStageRunnerDefaults < Minitest::Test
   end
 
   def test_a_script_that_exits_nonzero_fails_the_stage
-    seams = FunCi::Pipeline::Seams.new(command_runner: ->(_cmd) { failing_answer })
+    seams = seams_for(->(_cmd) { failing_answer })
 
     refute FunCi::Pipeline::StageRunner.new(commit: STAGE_COMMIT, stdout: StringIO.new, seams: seams).passes?(config,
                                                                                                               "lint")
   end
 
   private
+
+  # The evidence budget's clock stands still: a failing stage's evidence is collected against no wall clock.
+  def seams_for(runner, **given) = FunCi::Pipeline::Seams.new(command_runner: runner, clock: -> { 0 }, **given)
 
   def runner_starting(pid)
     lambda do |_cmd, &on_start|
@@ -115,7 +118,7 @@ class TestStageRunnerDefaults < Minitest::Test
 
   def output_of_failing(stage)
     stdout = StringIO.new
-    seams = FunCi::Pipeline::Seams.new(command_runner: ->(_cmd) { failing_answer })
+    seams = seams_for(->(_cmd) { failing_answer })
     FunCi::Pipeline::StageRunner.new(commit: STAGE_COMMIT, stdout: stdout, seams: seams).passes?(config, stage)
     stdout.string
   end

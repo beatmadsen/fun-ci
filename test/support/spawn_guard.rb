@@ -42,6 +42,10 @@ module SpawnGuard
   end
 
   class << self
+    attr_reader :test
+
+    def fast? = @fast
+
     def install
       @forbidden = dirs("FUN_CI_NO_SPAWN_DIRS", NO_SPAWN)
       @allowed = dirs("FUN_CI_SPAWN_DIRS", SPAWN)

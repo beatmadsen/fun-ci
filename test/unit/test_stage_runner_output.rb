@@ -62,7 +62,7 @@ class TestStageRunnerOutput < Minitest::Test
   def recorded(runner, stage_dir = FakeStageDir.new, environment: {})
     recorder = FakeRecorder.new
     seams = FunCi::Pipeline::Seams.new(command_runner: runner, recorder: recorder, stage_dir: -> { stage_dir },
-                                       environment: environment)
+                                       environment: environment, clock: -> { 0 })
     FunCi::Pipeline::StageRunner.new(commit: STAGE_COMMIT, stdout: StringIO.new, seams: seams)
                                 .passes?(Config.new(dir: "/p"), "fast")
     recorder
