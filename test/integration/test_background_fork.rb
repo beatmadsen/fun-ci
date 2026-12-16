@@ -16,6 +16,12 @@ class TestBackgroundFork < Minitest::Test
   # The pid a fork that starts no child answers: no process of this test's.
   CHILD = 4848
 
+  # A slot's lock, closed once the last of its holders lets go.
+  Lock = Struct.new(:closed) do
+    def closed? = closed
+    def close = self.closed = true
+  end
+
   def setup
     setup_test_db
     @run_id = create_pipeline_run("abc1234", "main", "running")
@@ -46,13 +52,30 @@ class TestBackgroundFork < Minitest::Test
     assert_nil FunCi::Persistence::PipelineRun.find(@db, @run_id)[:pid]
   end
 
+  # The child drops its copy of the parent's share, so the slot frees as the
+  # slow suite lets go of it, not when the child exits.
+  def test_should_free_the_slot_in_the_child_once_the_slow_suite_lets_go_of_it
+    slot = FunCi::Pipeline::Slot.new(@dir, Lock.new(false)).share
+    freed = []
+    launch(fork: ->(&child) { child.call.then { CHILD } }, executor: letting_go(slot, freed), slot: slot).close
+
+    assert_equal [true], freed
+  end
+
   private
 
-  def launch(fork: ->(&_child) { CHILD }, executor: nil)
+  # A slow suite that lets go of its share of the slot, noting whether that closed the lock.
+  def letting_go(slot, freed)
+    lambda do |_recorder, _job_id|
+      slot.release
+      freed << slot.lock.closed?
+    end
+  end
+
+  def launch(fork: ->(&_child) { CHILD }, executor: nil, slot: FunCi::Pipeline::InPlace.new(@dir).acquire("abc1234"))
     db_path = File.join(@dir, "test.sqlite3")
     recorder = FunCi::Persistence::DbRecorder.new(FunCi::Persistence::Database.connection(db_path))
-    background = FunCi::Pipeline::BackgroundFork.new(recorder, FunCi::Pipeline::InPlace.new(@dir).acquire("abc1234"),
-                                                     fork: fork)
+    background = FunCi::Pipeline::BackgroundFork.new(recorder, slot, fork: fork)
     background.launch(db_path: db_path, pipeline_run_id: @run_id, job_id: @job_id, executor: executor)
   end
 end

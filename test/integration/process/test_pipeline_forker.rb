@@ -70,6 +70,12 @@ class TestPipelineForker < Minitest::Test
     assert_equal "fun-ci: the daily and weekly jobs didn't start: database is locked", forked.jobs
   end
 
+  def test_should_say_nothing_of_jobs_that_started
+    sha = project_passing_every_stage
+
+    assert_nil forked_to_the_end(sha).jobs
+  end
+
   # The jobs test the commit as its run is kept, by its full SHA, whatever
   # revision named it.
   def test_should_start_the_jobs_on_the_full_sha_of_a_short_one

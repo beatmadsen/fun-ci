@@ -52,3 +52,15 @@ ignore:
   - 450a8e981ddf
   # WorktreePrune#machine: `db: nil` as `true`. Kinds::LegacyFolders reads the machine's state folder alone.
   - 82fd944f69fc
+  # Snapshots#starts_at: `nil` as `true` for a run not waiting its turn. Only
+  # a waiting run's job_scheduled event says starts_at.
+  - 8429ef265d5c
+  # KeyHandler#initialize: `@question = nil` removed. An unset instance
+  # variable reads as nil.
+  - ec8a9d79ad25
+  # InPlace's stand-in lock: `close` answering `true`. Nothing reads what close answers.
+  - 578574cd9e3c
+  # Settings#setting: `nil` as `true` for a config that isn't YAML. Each
+  # setting takes its default from true as from nil, and `errors` names the
+  # YAML mistake before it asks for any setting.
+  - 0eaf08cbe398

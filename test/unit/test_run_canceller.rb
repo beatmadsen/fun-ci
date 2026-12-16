@@ -65,6 +65,14 @@ class TestRunCanceller < Minitest::Test
     assert_equal [:read], reads
   end
 
+  # On a machine short of CPU a `ps` can take seconds.
+  def test_should_leave_the_process_table_unread_for_a_run_in_its_slot_with_no_stage_started
+    reads = []
+    canceller(->(*) {}, ->(_lock) { true }, -> { (reads << :read) && [] }).stop(RUN.with(stage_groups: []))
+
+    assert_empty reads
+  end
+
   def test_should_never_signal_its_own_process
     assert_equal [["KILL", 200]], signals_sent(RUN.with(processes: [Process.pid, 200], stage_groups: []))
   end

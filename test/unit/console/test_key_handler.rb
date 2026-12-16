@@ -99,4 +99,22 @@ class TestKeyHandler < Minitest::Test
 
     assert_equal [[], false], [@board_data.cancelled, handler.confirming?]
   end
+
+  # The real board reads the database for its rows each time it is asked.
+  def test_should_read_the_board_s_rows_once_a_key
+    board = CountingBoard.new([ConsoleFakes.run_row(0, status: "completed")])
+    FunCi::Console::KeyHandler.new(board_data: board).handle_key("k")
+
+    assert_equal 1, board.job_reads
+  end
+
+  # A board that counts how often it is asked for its job rows.
+  class CountingBoard < ConsoleFakes::BoardData
+    attr_reader :job_reads
+
+    def jobs(runs)
+      @job_reads = job_reads.to_i + 1
+      super
+    end
+  end
 end
