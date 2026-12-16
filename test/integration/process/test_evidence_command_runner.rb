@@ -10,6 +10,9 @@ require "fun_ci/evidence/command_runner"
 class TestEvidenceCommandRunner < Minitest::Test
   include ProcessDeadline
 
+  # A drain a runner that waited it out would still be in when the deadline fails the test.
+  PAST_THE_DEADLINE = SECONDS * 10
+
   def setup = @dir = Dir.mktmpdir
   def teardown = FileUtils.remove_entry(@dir)
 
@@ -49,11 +52,11 @@ class TestEvidenceCommandRunner < Minitest::Test
     left = fifo
     late = "ruby -e 'Process.setsid; File.write(ARGV[0], %(left\\n)); sleep 0.2; puts :late' #{left}"
 
-    assert_equal "early\nlate\n", ran("#{late} & read _ < #{left}; echo early", drain: 10).stdout
+    assert_equal "early\nlate\n", ran("#{late} & read _ < #{left}; echo early", drain: SECONDS).stdout
   end
 
   def test_should_not_wait_out_the_drain_once_everything_the_command_started_has_ended
-    assert_operator seconds_to { ran("echo done", drain: 10) }, :<, 5
+    assert_equal "done\n", ran("echo done", drain: PAST_THE_DEADLINE).stdout
   end
 
   def test_should_kill_a_command_that_prints_more_than_its_limit
@@ -63,13 +66,13 @@ class TestEvidenceCommandRunner < Minitest::Test
   # A child that leaves the process group keeps stdout open and can't be
   # killed with it; once it has left (a line on the FIFO), the command ends,
   # and the runner stops reading once the drain is over, so the child can't
-  # hold the evidence up.
+  # hold the evidence up: the run is back while the child lives on.
   def test_should_not_wait_on_a_child_that_escaped_its_process_group
     left = fifo
+    ran("#{escape(left)} & read _ < #{left}")
 
-    assert_operator seconds_to { ran("#{escape(left)} & read _ < #{left}") }, :<, 5
+    assert_equal 1, Process.kill(0, File.read(escaped).to_i)
   ensure
-    escaped = File.join(@dir, "escaped.pid")
     Process.kill("KILL", File.read(escaped).to_i) if File.exist?(escaped)
   end
 
@@ -78,20 +81,20 @@ class TestEvidenceCommandRunner < Minitest::Test
   # A FIFO a child writes a line to once it has left the command's group.
   def fifo = File.join(@dir, "left").tap { |path| File.mkfifo(path) }
 
-  # A child that starts a session of its own, records its pid, says so on
-  # `left`, and sleeps on, holding the command's stdout.
+  # A child that starts a session of its own, records its pid in `escaped`,
+  # says so on `left`, and sleeps until the test kills it, holding the
+  # command's stdout.
   def escape(left)
     "ruby -e 'Process.setsid; File.write(%(escaped.pid), Process.pid.to_s); " \
-      "File.write(ARGV[0], %(left\\n)); sleep 30' #{left}"
+      "File.write(ARGV[0], %(left\\n)); sleep' #{left}"
   end
 
-  def seconds_to
-    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-    yield
-    Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
-  end
+  def escaped = File.join(@dir, "escaped.pid")
 
-  def ran(command, seconds: 10, limit: 262_144, drain: 0.2)
+  # The budget is no test's subject but the one that sets its own, so it
+  # lasts as long as the deadline: on a starved machine a child Ruby took
+  # over 10 s to start.
+  def ran(command, seconds: SECONDS, limit: 262_144, drain: 0.2)
     limits = FunCi::Evidence::CommandRunner::Limits.new(bytes: limit, drain: drain)
     runner = FunCi::Evidence::CommandRunner.new(dir: @dir, scratch: @dir, limits: limits)
     within_deadline { runner.call(command, stdin: "context\n", seconds: seconds) }
