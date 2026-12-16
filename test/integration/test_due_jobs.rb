@@ -67,7 +67,11 @@ class TestDueJobs < Minitest::Test
     path
   end
 
-  def due = FunCi::Jobs::DueJobs.new(JobCheckout.of(@project), @db, now: NOW).list
+  def due
+    jobs = FunCi::Jobs::Folders.new(@project).jobs
+    FunCi::Jobs::DueJobs.new(JobCheckout.of(@project), @db, jobs, now: NOW).list
+  end
+
   def soak = FunCi::Jobs::Folders.new(@project).jobs.last
 
   def write_job(script)

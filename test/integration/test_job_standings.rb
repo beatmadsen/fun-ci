@@ -71,7 +71,11 @@ class TestJobStandings < Minitest::Test
 
   private
 
-  def standings = FunCi::Jobs::Standings.new(@db, JobCheckout.of(@project), now: NOW).all
+  def standings
+    jobs = FunCi::Jobs::Folders.new(@project).jobs
+    FunCi::Jobs::Standings.new(@db, JobCheckout.of(@project), jobs, now: NOW).all
+  end
+
   def standing(name) = standings.find { |found| found.job.name == name }
 
   def claim(name, at)

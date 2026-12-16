@@ -27,14 +27,14 @@ class TestJobDuePerRepository < Minitest::Test
     FunCi::Persistence::JobRuns.new(@db, @first).claim(nightly(@first), commit: { sha: "a", branch: "main" },
                                                                         lock_file: "/l", now: NOW - 3600)
 
-    assert_empty FunCi::Jobs::DueJobs.new(@second, @db, now: NOW).list
+    assert_empty FunCi::Jobs::DueJobs.new(@second, @db, FunCi::Jobs::Folders.new(@second.project).jobs, now: NOW).list
   end
 
   def test_should_count_a_run_kept_before_runs_named_their_repository_in_the_checkout_that_ran_it
     @db.execute("INSERT INTO job_runs (project_path, job, cadence, status, started_at) " \
                 "VALUES (?, 'nightly', 'daily', 'completed', ?)", [@first.project, (NOW - 3600).iso8601(3)])
 
-    assert_empty FunCi::Jobs::DueJobs.new(@first, @db, now: NOW).list
+    assert_empty FunCi::Jobs::DueJobs.new(@first, @db, FunCi::Jobs::Folders.new(@first.project).jobs, now: NOW).list
   end
 
   private

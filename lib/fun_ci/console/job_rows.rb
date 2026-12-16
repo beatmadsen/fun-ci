@@ -12,9 +12,11 @@ module FunCi
     # latest run of its repository, which `checkouts` (a CheckoutLookup) says,
     # and how the user hid it, if they did (Persistence::JobVisibility), in JobOrder.
     class JobRows
-      def initialize(db, checkouts)
+      # jobs: answers a project's jobs (Jobs::Job) when called with the project.
+      def initialize(db, checkouts, jobs)
         @db = db
         @checkouts = checkouts
+        @jobs = jobs
       end
 
       def of(projects, now:)
@@ -26,7 +28,7 @@ module FunCi
       def rows_of(project, now)
         checkout = @checkouts.of(project)
         hidden = Persistence::JobVisibility.new(@db).hidden(checkout)
-        Jobs::Standings.new(@db, checkout, now: now).all.map do |standing|
+        Jobs::Standings.new(@db, checkout, @jobs.call(project), now: now).all.map do |standing|
           JobRow.new(standing: standing, hidden: hidden[standing.name])
         end
       end

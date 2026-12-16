@@ -6,6 +6,7 @@ require_relative "exit_code"
 require_relative "trunk_verdict"
 require_relative "job_report"
 require_relative "../jobs/checkout"
+require_relative "../jobs/folders"
 
 module FunCi
   module Agent
@@ -36,7 +37,7 @@ module FunCi
       # After recording failed the jobs whose process died, which would otherwise read as running.
       def job_reports
         @context.pipeline.watch(@context.db)
-        JobReports.new(@context.db, checkout, @context.clock)
+        JobReports.new(@context.db, checkout, Jobs::Folders.new(checkout.project).jobs, @context.clock)
       end
 
       # The project as a checkout of its repository, whose job runs agents are told of.

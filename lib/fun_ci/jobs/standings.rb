@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require "time"
-require_relative "folders"
 require_relative "due"
 require_relative "state"
 require_relative "../persistence/job_runs"
@@ -25,19 +24,21 @@ module FunCi
       def starts_at = state == "scheduled" ? Time.parse(run[:started_at]) : nil
     end
 
-    # Where each of a checkout's jobs (a Checkout) stands at `now`, read once
-    # for the console, the agent commands and the trigger.
+    # Where each of `jobs` (Jobs::Job, which the caller lists) of a checkout (a
+    # Checkout) stands at `now`, read once for the console, the agent commands
+    # and the trigger.
     class Standings
-      def initialize(db, checkout, now:)
+      def initialize(db, checkout, jobs, now:)
         @db = db
         @checkout = checkout
+        @jobs = jobs
         @now = now
       end
 
       # By name.
       def all
         runs = Persistence::JobRuns.new(@db, @checkout)
-        Folders.new(@checkout.project).jobs.map { |job| standing(job, runs.latest(job.name)) }
+        @jobs.map { |job| standing(job, runs.latest(job.name)) }
       end
 
       private

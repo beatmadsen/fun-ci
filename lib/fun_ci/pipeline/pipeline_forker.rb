@@ -6,6 +6,7 @@ require_relative "trigger_params"
 require_relative "../setup/project_config"
 require_relative "../trunk/first_fetch"
 require_relative "../jobs/due_jobs"
+require_relative "../jobs/folders"
 require_relative "../jobs/job_fork"
 require_relative "../leftovers/cleanup_wording"
 require_relative "../leftovers/daily_start"
@@ -66,7 +67,7 @@ module FunCi
 
       def self.due_jobs(db_path, checkout)
         db = Persistence::Database.connection(db_path)
-        Jobs::DueJobs.new(checkout, db, now: Time.now).starts
+        Jobs::DueJobs.new(checkout, db, Jobs::Folders.new(checkout.project).jobs, now: Time.now).starts
       ensure
         db&.close
       end

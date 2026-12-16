@@ -33,7 +33,7 @@ module FunCi
       # The job section's rows (JobRows): the jobs of the projects among
       # `runs`, those the user hid among them, marked.
       def jobs(runs)
-        JobRows.new(@db, @seams.checkouts).of(runs.map do |run|
+        JobRows.new(@db, @seams.checkouts, @seams.jobs).of(runs.map do |run|
           run[:project_path]
         end.uniq.compact, now: @seams.clock.call)
       end

@@ -46,16 +46,17 @@ module FunCi
       def verdict = VERDICTS.fetch(state, :unknown)
     end
 
-    # The daily and weekly jobs of a checkout (a Jobs::Checkout), as JobReports.
+    # `jobs`, the daily and weekly jobs of a checkout (a Jobs::Checkout), as JobReports.
     class JobReports
-      def initialize(db, checkout, clock)
+      def initialize(db, checkout, jobs, clock)
         @db = db
         @checkout = checkout
+        @jobs = jobs
         @clock = clock
       end
 
       # By name.
-      def all = Jobs::Standings.new(@db, @checkout, now: @clock.now).all.map { |standing| report(standing) }
+      def all = Jobs::Standings.new(@db, @checkout, @jobs, now: @clock.now).all.map { |standing| report(standing) }
 
       # The job named, or nil when the project has no such job.
       def named(name) = all.find { |report| report.name == name }

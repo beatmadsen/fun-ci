@@ -72,7 +72,8 @@ class TestJobRows < Minitest::Test
   # Each project a checkout of `repository`, or of one of its own when nil.
   def rows(projects, repository: nil)
     git = ->(dir) { FakeGit.new(dir, repository: repository || File.join(dir, ".git")) }
-    FunCi::Console::JobRows.new(@db, FunCi::Console::CheckoutLookup.new(git: git)).of(projects, now: NOW)
+    jobs = ->(project) { FunCi::Jobs::Folders.new(project).jobs }
+    FunCi::Console::JobRows.new(@db, FunCi::Console::CheckoutLookup.new(git: git), jobs).of(projects, now: NOW)
   end
 
   def claim(name, at, checkout: JobCheckout.of(@project))

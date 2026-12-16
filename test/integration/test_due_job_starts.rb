@@ -48,7 +48,12 @@ class TestDueJobStarts < Minitest::Test
 
   private
 
-  def starts = FunCi::Jobs::DueJobs.new(JobCheckout.of(@project), @db, now: NOW).starts
+  def starts = due_jobs.starts
+
+  def due_jobs
+    FunCi::Jobs::DueJobs.new(JobCheckout.of(@project), @db, FunCi::Jobs::Folders.new(@project).jobs, now: NOW)
+  end
+
   def job(name) = FunCi::Jobs::Folders.new(@project).jobs.find { |found| found.name == name }
 
   def write(path, content)
