@@ -10,14 +10,17 @@ class TestRendererProcess < Minitest::Test
   include ProcessDeadline
 
   ECHO = "while read -r line; do printf '%s\\n' \"$line\"; done"
+  # As long as a wait may take where its length is not what the test is about:
+  # the deadline ends it, so a renderer slow to act on a starved machine is waited for.
+  WAIT = ProcessDeadline::SECONDS
 
-  def teardown = @renderer && within_deadline { @renderer.finish(patience: 5) }
+  def teardown = @renderer && within_deadline { @renderer.finish(patience: WAIT) }
 
   def start(script) = @renderer = FunCi::Console::RendererProcess.start(["sh", "-c", script])
-  def next_line(patience: 5) = within_deadline { @renderer.next_line(patience: patience) }
+  def next_line(patience: WAIT) = within_deadline { @renderer.next_line(patience: patience) }
 
-  def finish(patience)
-    within_deadline { @renderer.finish(patience: patience) }.tap { @renderer = nil }
+  def finish(patience, grace: patience)
+    within_deadline { @renderer.finish(patience: patience, grace: grace) }.tap { @renderer = nil }
   end
 
   def test_should_send_a_message_as_one_json_line
@@ -41,7 +44,7 @@ class TestRendererProcess < Minitest::Test
   def test_should_report_how_the_renderer_exited_once_finished
     start("read -r _; exit 3")
 
-    assert_equal 3, finish(5).exitstatus
+    assert_equal 3, finish(WAIT).exitstatus
   end
 
   def test_should_stop_a_renderer_that_does_not_exit_within_the_patience
@@ -55,12 +58,12 @@ class TestRendererProcess < Minitest::Test
     start(%(exec ruby -e 'trap("TERM") { exit 5 }; puts "waiting"; $stdout.flush; sleep'))
     next_line
 
-    assert_equal 5, finish(0.5).exitstatus
+    assert_equal 5, finish(0, grace: WAIT).exitstatus
   end
 
   def test_should_close_the_renderer_s_output_once_finished
     renderer = start("read -r _")
-    finish(5)
+    finish(WAIT)
 
     assert_raises(IOError) { renderer.next_line(patience: 0) }
   end

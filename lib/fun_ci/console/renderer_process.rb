@@ -38,10 +38,11 @@ module FunCi
       end
 
       # Closes the renderer's input, which it takes as `quit`, and answers how
-      # it exited; one still running after `patience` seconds is stopped.
-      def finish(patience:)
+      # it exited; one still running after `patience` seconds is asked to stop,
+      # and killed when it is still running `grace` seconds after that.
+      def finish(patience:, grace: patience)
         @input.close unless @input.closed?
-        stop(patience) unless @waiter.join(patience)
+        stop(grace) unless @waiter.join(patience)
         @output.close
         @waiter.value
       end
@@ -49,9 +50,9 @@ module FunCi
       private
 
       # SIGTERM first, on which the renderer restores the terminal.
-      def stop(patience)
+      def stop(grace)
         Process.kill("TERM", @waiter.pid)
-        Process.kill("KILL", @waiter.pid) unless @waiter.join(patience)
+        Process.kill("KILL", @waiter.pid) unless @waiter.join(grace)
       rescue Errno::ESRCH
         nil
       end
