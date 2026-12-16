@@ -10,8 +10,6 @@ module FunCi
     # raised.
     Finding = Data.define(:leftovers, :failures)
 
-    # Methods reopened rather than in Data.define's block, which mutineer
-    # would attribute to the module.
     class ListingFailure
       def removed? = false
       def in_use? = false

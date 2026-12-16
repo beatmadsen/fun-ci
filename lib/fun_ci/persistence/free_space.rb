@@ -6,8 +6,6 @@ module FunCi
     # file until a VACUUM gives them back.
     FreeSpace = Data.define(:free, :total, :page_size)
 
-    # Methods reopened rather than in Data.define's block, which mutineer
-    # would attribute to the module.
     class FreeSpace
       def self.of(db)
         new(free: db.get_first_value("PRAGMA freelist_count"), total: db.get_first_value("PRAGMA page_count"),

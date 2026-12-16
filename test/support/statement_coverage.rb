@@ -5,13 +5,15 @@ require "coverage"
 # Ruby's line coverage counts a statement on the line it starts, so a line a
 # statement continues onto has no count, and a one-line method's calls are
 # never counted: its body shares the def's line, counted once when the
-# method is defined. Mutineer picks the tests for a mutant by the count of
-# its line, so every mutant on such a line was "no coverage" and never run.
-# Method coverage knows where each method is and how often it ran; this
-# counts each line a statement spans. A clause (when, in, rescue, else,
-# elsif, ensure) starts a branch, not a continuation, so it and what
-# continues it keep no count rather than a count they didn't earn. For the
-# mutation lane only (test/mutation_boot.rb).
+# method is defined. Mutineer runs the mutants on such lines all the same,
+# with the tests of the statement's other lines, but one on a continuation
+# line whose expression no test evaluates it calls "no coverage", outside
+# the score. Method coverage knows where each method is and how often it
+# ran; this counts each line a statement spans, and that mutant is a
+# survivor. A clause (when, in, rescue, else, elsif, ensure) starts a
+# branch, not a continuation, so it and what continues it keep no count
+# rather than a count they didn't earn. For the mutation lane only
+# (test/mutation_boot.rb).
 module StatementCoverage
   CLAUSE = /\A\s*(?:when|in|rescue|else|elsif|ensure)\b/
 

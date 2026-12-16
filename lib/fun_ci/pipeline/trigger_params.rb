@@ -44,8 +44,6 @@ module FunCi
                         :stage_dir, :environment, :clock, :extractor_runner, :process_table, :trunk, :priorities,
                         :slow_turns, :budget_timer)
 
-    # Reopened rather than given as a block to Data.define, so tools that read
-    # the source (mutineer) see these as Seams' methods.
     class Seams
       # Seconds, for the evidence budget. Kept out of `defaults`' hash: a block
       # on a line the hash continues onto gives that line the block's count,

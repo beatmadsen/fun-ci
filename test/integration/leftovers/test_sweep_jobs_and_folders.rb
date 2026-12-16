@@ -14,7 +14,6 @@ class TestSweepJobsAndFolders < Minitest::Test
   # A kind made with the test's git, as the sweep makes each kind with the machine.
   KindWithGit = Data.define(:kind, :git)
 
-  # Reopened rather than in Data.define's block, which mutineer would attribute to the test.
   class KindWithGit
     def new(machine) = kind.new(machine, git: git)
   end

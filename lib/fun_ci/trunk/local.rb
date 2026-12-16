@@ -15,8 +15,6 @@ module FunCi
       # Lets no fetch go, and knows the last one.
       NoFetch = Data.define(:fetches)
 
-      # Reopened rather than given as a block to Data.define, so tools that
-      # read the source (mutineer) see these as NoFetch's methods.
       class NoFetch
         def claim(**) = nil
         def last = fetches.last

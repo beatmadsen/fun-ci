@@ -6,8 +6,6 @@ module FunCi
     # the error the removal raised.
     Removal = Data.define(:leftover, :answer)
 
-    # Methods reopened rather than in Data.define's block, which mutineer
-    # would attribute to the module.
     class Removal
       def self.of(leftover)
         new(leftover: leftover, answer: leftover.kind.remove(leftover))

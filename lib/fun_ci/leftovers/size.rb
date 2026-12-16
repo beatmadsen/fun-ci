@@ -38,8 +38,6 @@ module FunCi
       # way du -h does it (FreeBSD's humanize_number, five columns).
       Scaled = Data.define(:quotient, :remainder, :scale)
 
-      # Methods reopened rather than in Data.define's block, which mutineer
-      # would attribute to the module.
       class Scaled
         def self.of(bytes)
           scaled = new(quotient: bytes, remainder: 0, scale: 0)

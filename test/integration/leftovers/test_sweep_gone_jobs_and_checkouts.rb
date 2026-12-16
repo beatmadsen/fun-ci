@@ -14,7 +14,6 @@ class TestSweepGoneJobsAndCheckouts < Minitest::Test
   # The gone jobs made with the test's git, as the sweep makes each kind with the machine.
   GoneJobsWithGit = Data.define(:git)
 
-  # Reopened rather than in Data.define's block, which mutineer would attribute to the test.
   class GoneJobsWithGit
     def new(machine) = FunCi::Leftovers::Kinds::GoneJobs.new(machine, git: git)
   end

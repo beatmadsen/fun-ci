@@ -8,7 +8,6 @@ require "fun_ci/leftovers/gone"
 # no mode shuts anyone out.
 RefusingDisk = Data.define(:folder)
 
-# Reopened rather than in Data.define's block, which mutineer would attribute to the test.
 class RefusingDisk
   def stat(path) = refusing(path) { File.stat(path) }
   def lstat(path) = refusing(path) { File.lstat(path) }

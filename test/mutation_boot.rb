@@ -2,10 +2,11 @@
 
 # Boot file for the mutation lane (see .mutineer.yml): every constant a
 # mutant can touch has to be loaded here, before mutineer forks per mutant.
-# Coverage restarts first, counting every line a statement spans, so the
-# mutants on them are run rather than reported uncovered
-# (support/statement_coverage). What finished runs left running is stopped
-# here, once, rather than by each process the lane forks.
+# Coverage restarts first, counting every line a statement spans
+# (support/statement_coverage), so a mutant on a line a statement continues
+# onto that no test evaluates is scored as a survivor, not left out as
+# uncovered. What finished runs left running is stopped here, once, rather
+# than by each process the lane forks.
 #
 # Mutineer (1.9 on) copies each forked child's stdout and stderr through a
 # thread that hides DATABASE_URL passwords, and at the child's exit! waits for

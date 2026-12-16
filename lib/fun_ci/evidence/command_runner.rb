@@ -63,8 +63,6 @@ module FunCi
     end
 
     class CommandRunner
-      # Methods reopened rather than in Data.define's block, which mutineer
-      # would attribute to the module.
       class Ran
         # The run as kept, from how the command ended (a CommandEnd::Ended) and
         # its stderr: stdout cut to `limit` bytes, why it was killed, as UTF-8.
