@@ -8,12 +8,6 @@ require_relative "leader"
 module FunCi
   module Pipeline
     module ProcessRunner
-      # The command waits on fd 9 until the caller has been told its pid, so a
-      # cancel that reads the recorded pid can never miss a stage that has
-      # started; exec keeps the pid and the process group. If the caller dies
-      # first, the pipe closes and the command never runs.
-      GATED = "read _ <&9 || exit 125; exec 9<&-; exec %s"
-
       # Yields the pid of the process it starts, which leads a process group
       # of its own, so the caller can stop the command and all it spawned.
       # A command over budget answers what it printed before the kill, which
@@ -38,6 +32,9 @@ module FunCi
           super(chdir: Dir.pwd, env: {}, output: OutputWindow.in_memory, before_kill: nil, held: [], priority: "",
                 drain: DRAIN_SECONDS, group_end: GroupEnd.new, said: nil, **given)
         end
+
+        # Every descriptor the command is handed besides its output and the gate.
+        def descriptors = ProcessRunner.held_descriptors(held).merge({ SAID => said }.compact)
       end
 
       # Where the first file a command holds is open in it: past the gate's 9.
@@ -46,9 +43,6 @@ module FunCi
       # one digit, since dash, /bin/sh on Debian and Ubuntu, takes no other
       # in a redirection, and not the gate's 9. Nothing else is handed it.
       SAID = 8
-
-      # Every descriptor the command is handed besides its output and the gate.
-      def self.descriptors(launch) = held_descriptors(launch.held).merge({ SAID => launch.said }.compact)
 
       # { descriptor in the command => file } for the files it holds. Not their
       # own descriptors, which in a process with few files open may be the gate's.

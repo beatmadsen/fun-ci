@@ -8,6 +8,7 @@ require "fun_ci/console/checkout_lookup"
 require "fun_ci/persistence/database"
 require "fun_ci/persistence/job_recorder"
 require "fun_ci/persistence/job_visibility"
+require "fun_ci/jobs/folders"
 
 # The job section's rows: where each job of the board's projects stands, in
 # JobOrder (acceptance-tests.md, AT-13.14), and how the user hid it

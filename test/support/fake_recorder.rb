@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "fun_ci/persistence/trunk_recording"
+
 # Keeps the calls a pipeline makes of its recorder, in memory, without SQLite.
 class FakeRecorder
   attr_reader :calls, :budgets

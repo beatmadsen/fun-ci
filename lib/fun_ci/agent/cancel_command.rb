@@ -2,6 +2,7 @@
 
 require_relative "command_support"
 require_relative "../persistence/active_jobs"
+require_relative "job_why"
 
 module FunCi
   module Agent

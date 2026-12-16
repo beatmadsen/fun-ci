@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require_relative "database_test_setup"
+require "fun_ci/persistence/pipeline_run"
+require "fun_ci/persistence/stage_job"
 
 # Finished pipeline runs and their stages, written into DatabaseTestSetup's @db.
 module PipelineTestHelpers

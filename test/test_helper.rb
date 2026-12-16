@@ -1,10 +1,8 @@
 # frozen_string_literal: true
 
 require "minitest/autorun"
-require "active_support"
-require "active_support/testing/parallelization"
-require "active_support/testing/parallelize_executor"
-require "concurrent/utility/processor_counter"
+require_relative "support/common_libraries"
+CommonLibraries.require_each
 
 require_relative "support/guard_installation"
 require_relative "support/fake_recorder"

@@ -4,6 +4,7 @@ require "fun_ci/console/branch_page"
 require "json"
 require "fun_ci/jobs/standings"
 require "fun_ci/console/job_row"
+require "fun_ci/jobs/job"
 
 # Stand-ins for ConsoleSession's collaborators: a BoardData that serves
 # fixed runs and job rows, hides and shows those rows as it is told, and counts cancels, pages loaded and checks for

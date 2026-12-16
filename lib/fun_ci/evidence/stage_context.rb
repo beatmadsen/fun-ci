@@ -4,6 +4,7 @@ require_relative "context"
 require_relative "deadline"
 require_relative "worktree"
 require_relative "about_stage"
+require_relative "outcome"
 
 module FunCi
   module Evidence

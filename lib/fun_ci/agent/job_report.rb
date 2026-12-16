@@ -5,6 +5,7 @@ require_relative "report_stage"
 require_relative "verdict"
 require_relative "../jobs/standings"
 require_relative "../persistence/raw_outputs"
+require_relative "../jobs/job"
 
 module FunCi
   module Agent

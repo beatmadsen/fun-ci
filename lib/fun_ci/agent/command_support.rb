@@ -6,6 +6,7 @@ require_relative "exit_code"
 require_relative "trunk_verdict"
 require_relative "job_report"
 require_relative "../jobs/checkout"
+require_relative "output"
 
 module FunCi
   module Agent

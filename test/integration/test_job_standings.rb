@@ -6,6 +6,7 @@ require "fun_ci/jobs/standings"
 require "fun_ci/persistence/database"
 require "fun_ci/persistence/active_jobs"
 require "fun_ci/persistence/job_recorder"
+require "fun_ci/jobs/folders"
 
 # Where each of a project's jobs stands: its latest run, its state, and when
 # it is due, read once for the console, the agent commands and the trigger

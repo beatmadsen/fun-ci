@@ -13,16 +13,16 @@ class TestProcessRunnerSaid < Minitest::Test
   def test_should_hand_the_pipe_the_shell_names_at_descriptor_eight
     said = FileStandIn.new(fileno: 12)
 
-    assert_equal({ 8 => said }, RUNNER.descriptors(RUNNER::Launch.new(said: said)))
+    assert_equal({ 8 => said }, RUNNER::Launch.new(said: said).descriptors)
   end
 
   def test_should_hand_the_held_files_beside_it_from_descriptor_ten
     lock = FileStandIn.new(fileno: 8)
 
-    assert_equal [10, 8], RUNNER.descriptors(RUNNER::Launch.new(held: [lock], said: FileStandIn.new(fileno: 9))).keys
+    assert_equal [10, 8], RUNNER::Launch.new(held: [lock], said: FileStandIn.new(fileno: 9)).descriptors.keys
   end
 
   def test_should_hand_nothing_at_descriptor_eight_without_a_pipe_to_say_on
-    assert_equal [10], RUNNER.descriptors(RUNNER::Launch.new(held: [FileStandIn.new(fileno: 8)])).keys
+    assert_equal [10], RUNNER::Launch.new(held: [FileStandIn.new(fileno: 8)]).descriptors.keys
   end
 end

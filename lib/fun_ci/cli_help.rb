@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "version"
+
 module FunCi
   # What `fun-ci --help` and `fun-ci --version` print; each answers the exit code.
   module CliHelp

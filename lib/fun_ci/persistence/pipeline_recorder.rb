@@ -9,6 +9,7 @@ require_relative "project_runs"
 require_relative "retention"
 require_relative "trunk_recording"
 require_relative "evidence_recording"
+require_relative "database"
 
 module FunCi
   module Persistence

@@ -2,6 +2,7 @@
 
 require "tmpdir"
 require "fileutils"
+require "fun_ci/persistence/database"
 
 # A migrated SQLite database in a temp directory of its own, as @db.
 module DatabaseTestSetup

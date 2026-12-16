@@ -2,6 +2,7 @@
 
 require_relative "stage_end"
 require_relative "../evidence/start"
+require_relative "process_runner"
 
 module FunCi
   module Pipeline

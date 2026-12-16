@@ -6,9 +6,14 @@ require_relative "git_environment"
 module FunCi
   module Pipeline
     # Starts a command in a process group of its own, held at its gate
-    # (ProcessRunner::GATED) until the caller has its pid, what it prints
-    # going to `writer`.
+    # (GATED) until the caller has its pid, what it prints going to `writer`.
     module GatedSpawn
+      # The command waits on fd 9 until the caller has been told its pid, so a
+      # cancel that reads the recorded pid can never miss a stage that has
+      # started; exec keeps the pid and the process group. If the caller dies
+      # first, the pipe closes and the command never runs.
+      GATED = "read _ <&9 || exit 125; exec 9<&-; exec %s"
+
       # Yields the pid (told) before the command runs, and answers it. A
       # command whose pid the caller failed to take never runs and is reaped
       # (Gate#pass), and one that couldn't be started leaves no pipe open.
@@ -30,9 +35,9 @@ module FunCi
       end
 
       def self.spawn(cmd, writer, gate, launch)
-        Process.spawn(GitEnvironment::CLEAN.merge(launch.env), format(ProcessRunner::GATED, "#{launch.priority}#{cmd}"),
+        Process.spawn(GitEnvironment::CLEAN.merge(launch.env), format(GATED, "#{launch.priority}#{cmd}"),
                       out: writer, err: writer, 9 => gate.child_end, pgroup: true, chdir: launch.chdir,
-                      **ProcessRunner.descriptors(launch))
+                      **launch.descriptors)
       end
       private_class_method :spawned, :spawn
     end
