@@ -37,7 +37,7 @@ module FunCi
 
       # `wip/foo 9e0b1d4  1h ago`; a run waiting its turn has not started.
       def self.tested(report, now)
-        commit = "#{report.branch} #{report.sha[0, 7]}"
+        commit = report.tested_on
         report.started_at ? "#{commit}  #{Age.words(now - report.started_at)}" : commit
       end
 

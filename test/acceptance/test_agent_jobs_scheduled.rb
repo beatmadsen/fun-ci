@@ -24,7 +24,7 @@ class TestAgentJobsScheduled < Minitest::Test
   def test_should_say_in_the_jobs_list_when_a_waiting_job_starts
     @agent.jobs
 
-    assert_equal "soak  weekly  wait          main 9e0b1d4  starts in 8m", @agent.stdout.lines.first.chomp
+    assert_equal "soak  weekly  wait          main  starts in 8m", @agent.stdout.lines.first.chomp
   end
 
   def test_should_say_a_waiting_job_is_scheduled_in_the_jobs_json
@@ -39,6 +39,12 @@ class TestAgentJobsScheduled < Minitest::Test
     assert_equal (@agent.clock.now + 480).utc.iso8601, job_json["starts_at"]
   end
 
+  def test_should_give_no_commit_sha_for_a_waiting_job_in_the_jobs_json
+    @agent.jobs("--json")
+
+    assert_equal({ "sha" => nil, "branch" => "main" }, job_json["commit"])
+  end
+
   def test_should_say_in_status_when_a_waiting_job_on_the_commit_starts
     @agent.record_run(SHA, stages: PASSED)
     @agent.status
@@ -50,6 +56,12 @@ class TestAgentJobsScheduled < Minitest::Test
     @agent.why("--job", "soak")
 
     assert_includes @agent.stdout, "It waits its turn, and starts in 8m; fun-ci cancel --job soak cancels it.\n"
+  end
+
+  def test_should_name_only_the_branch_in_why_for_a_waiting_job
+    @agent.why("--job", "soak")
+
+    assert_equal "fun-ci: job soak (weekly) on main", @agent.stdout.lines.first.chomp
   end
 
   def test_should_exit_undecided_from_why_for_a_waiting_job

@@ -20,6 +20,13 @@ module FunCi
       def due_now? = due.now?
       def due_at = due.at
 
+      # The commit its latest run tested; nil while the run waits its turn,
+      # for which commit it will run is not known until it starts.
+      def sha = state == "scheduled" ? nil : run&.dig(:commit_hash)
+
+      # The commit its latest run is recorded with: the one that started it, even while it waits its turn.
+      def started_by = run&.dig(:commit_hash)
+
       # When a run waiting its turn (Schedule) is to start; nil for any other.
       def starts_at = state == "scheduled" ? Time.parse(run[:started_at]) : nil
     end

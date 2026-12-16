@@ -20,7 +20,7 @@ module FunCi
         [header(report), summary, *body(report), *raw(report), *only_tail(report)]
       end
 
-      def self.header(report) = "fun-ci: job #{report.name} (#{report.cadence}) on #{report.branch} #{report.sha[0, 7]}"
+      def self.header(report) = "fun-ci: job #{report.name} (#{report.cadence}) on #{report.tested_on}"
 
       def self.never_ran(report)
         "fun-ci: job #{report.name} (#{report.cadence}) has not run yet; it runs on the next commit."

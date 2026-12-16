@@ -36,11 +36,15 @@ module FunCi
       def due? = standing.due_now?
 
       # The commit and branch its latest run tested, and when that started,
-      # or, while it waits its turn, when it is to.
-      def sha = standing.run&.dig(:commit_hash)
+      # or, while it waits its turn, when it is to; it has no commit until it starts.
+      def sha = standing.sha
+      def started_by = standing.started_by
       def branch = standing.run&.dig(:branch)
       def started_at = standing.run && !starts_at ? Time.parse(standing.run[:started_at]) : nil
       def starts_at = standing.starts_at
+
+      # `main 9e0b1d4`, or `main` alone while it waits its turn.
+      def tested_on = [branch, sha&.slice(0, 7)].compact.join(" ")
 
       # As `status` would exit for a stage in this state; a job that never ran, or was cancelled, has none.
       def verdict = VERDICTS.fetch(state, :unknown)
@@ -64,8 +68,8 @@ module FunCi
       # The jobs whose latest run tested `sha`, and those failing on another commit.
       def of_commit(sha)
         reports = all
-        CommitJobs.new(on_commit: reports.select { |report| report.sha == sha },
-                       failing: reports.select { |report| report.needs_you? && report.sha != sha })
+        CommitJobs.new(on_commit: reports.select { |report| report.started_by == sha },
+                       failing: reports.select { |report| report.needs_you? && report.started_by != sha })
       end
 
       # What the job's latest run kept of its raw output, or nil.
