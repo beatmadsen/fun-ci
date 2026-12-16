@@ -52,6 +52,14 @@ class TestAgentJobs < Minitest::Test
     assert_match(/\Asoak +weekly  x +2s  main 9e0b1d4  1h ago  runs on the next commit\z/, line_of("soak"))
   end
 
+  # A script nobody committed runs in no commit (AT-13.34).
+  def test_should_not_list_a_script_no_commit_holds
+    @agent.add_uncommitted_job("unreal", "daily")
+    @agent.jobs
+
+    refute_includes @agent.stdout, "unreal"
+  end
+
   def test_should_say_a_job_that_never_ran_runs_on_the_next_commit
     @agent.jobs
 

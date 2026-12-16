@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require_relative "command_support"
-require_relative "../jobs/folders"
 require_relative "../persistence/active_jobs"
 
 module FunCi
@@ -42,8 +41,7 @@ module FunCi
         0
       end
 
-      def project = @context.git.toplevel
-      def names = Jobs::Folders.new(project).jobs.map(&:name)
+      def names = @names ||= @context.git.jobs("HEAD").map(&:name)
 
       def no_job(name)
         names.empty? ? JobWhy::NO_JOBS : "no job '#{name}' in this project: its jobs are #{names.join(", ")}"

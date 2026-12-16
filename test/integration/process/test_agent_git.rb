@@ -6,7 +6,7 @@ require "fun_ci/agent/git"
 require "fun_ci/pipeline/worktrees"
 
 # What agent commands ask the project's git: which commit a revision names,
-# its subject, the project's top directory and its repository.
+# its subject, the project's top directory, its repository and the jobs it holds.
 class TestAgentGit < Minitest::Test
   def setup
     @project = GitProject.create
@@ -51,6 +51,16 @@ class TestAgentGit < Minitest::Test
 
     assert_equal FunCi::Pipeline::Worktrees.new(@project.dir).repository,
                  FunCi::Agent::Git.new(File.join(@project.dir, "sub")).repository
+  end
+
+  # An agent runs from any folder of the project; the commit's .fun-ci/ is the project's.
+  def test_should_list_the_jobs_head_holds_from_a_subfolder
+    @project.write(".fun-ci/daily/held.sh", "#!/bin/sh\n", mode: 0o755)
+    @project.commit("a job")
+    @project.write(".fun-ci/daily/untracked.sh", "#!/bin/sh\n", mode: 0o755)
+    Dir.mkdir(File.join(@project.dir, "sub"))
+
+    assert_equal %w[held], FunCi::Agent::Git.new(File.join(@project.dir, "sub")).jobs("HEAD").map(&:name)
   end
 
   def test_should_name_no_repository_outside_one

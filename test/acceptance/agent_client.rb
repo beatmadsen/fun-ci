@@ -48,6 +48,13 @@ class AgentClient
   def why(*args) = agent("why", args)
   def jobs(*args) = agent("jobs", args)
   def cancel(*args) = agent("cancel", args)
+
+  # A job script on disk that no commit holds.
+  def add_uncommitted_job(name, cadence)
+    add_job(name, cadence)
+    git.leave_uncommitted(name)
+  end
+
   def job_project = @workspace.project_dir
   def job_checkout = FunCi::Jobs::Checkout.new(project: job_project, repository: git.repository)
 

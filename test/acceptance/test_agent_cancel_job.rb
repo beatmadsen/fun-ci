@@ -51,6 +51,12 @@ class TestAgentCancelJob < Minitest::Test
     assert_equal 64, @agent.cancel("--job", "fuzz")
   end
 
+  def test_should_refuse_a_script_no_commit_holds
+    @agent.add_uncommitted_job("unreal", "daily")
+
+    assert_equal 64, @agent.cancel("--job", "unreal")
+  end
+
   def test_should_refuse_to_cancel_without_a_job_named
     assert_equal 64, @agent.cancel
   end

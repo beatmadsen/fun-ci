@@ -2,6 +2,7 @@
 
 require "open3"
 require_relative "../pipeline/git_environment"
+require_relative "../jobs/committed"
 
 module FunCi
   module Agent
@@ -15,6 +16,10 @@ module FunCi
       def resolve(rev) = git("rev-parse", "--verify", "--quiet", "#{rev}^{commit}")
       def subject(sha) = git("log", "-1", "--format=%s", sha).to_s
       def toplevel = File.realpath(git("rev-parse", "--show-toplevel"))
+
+      # The jobs the commit holds, asked of the project's top directory, since
+      # an agent runs from any folder of it (Jobs::Committed).
+      def jobs(rev) = Jobs::Committed.new(toplevel).jobs(rev)
 
       # The real path of the repository's git common directory, which every
       # checkout of it shares (Pipeline::Worktrees#repository), or nil when git fails.
