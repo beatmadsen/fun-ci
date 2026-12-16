@@ -30,13 +30,9 @@ module FunCi
       # Records failed each slow suite whose process died (acceptance-tests.md, AT-8.3).
       def record_dead_slow_suites = @seams.run_canceller.record_dead(@db)
 
-      # The job section's rows (JobRows): the jobs of the projects among
-      # `runs`, those the user hid among them, marked.
-      def jobs(runs)
-        JobRows.new(@db, @seams.checkouts, @seams.jobs).of(runs.map do |run|
-          run[:project_path]
-        end.uniq.compact, now: @seams.clock.call)
-      end
+      # The job section's rows (JobRows): the jobs the newest run of each
+      # project among `runs` holds, those the user hid among them, marked.
+      def jobs(runs) = JobRows.new(@db, @seams.checkouts).of(newest_commits(runs), now: @seams.clock.call)
 
       # Keeps the job of `row` (a JobRow) out of view from now: `snoozed`, until it runs again, or `ignored`.
       def hide_job(row, kind) = hiding.hide_job(row, kind)
@@ -77,6 +73,11 @@ module FunCi
       end
 
       private
+
+      def newest_commits(runs)
+        by_project = runs.select { |run| run[:project_path] }.group_by { |run| run[:project_path] }
+        by_project.transform_values { |project_runs| project_runs.max_by { |run| run[:id] }[:commit_hash] }
+      end
 
       def hiding = Hiding.new(@db, @seams.clock)
     end

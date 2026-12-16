@@ -14,6 +14,7 @@ module FunCi
       def initialize(git: ->(dir) { Agent::Git.new(dir) })
         @git = git
         @repositories = {}
+        @jobs = {}
       end
 
       def of(project)
@@ -21,7 +22,15 @@ module FunCi
         Jobs::Checkout.new(project: project, repository: @repositories[project])
       end
 
+      # The jobs the commit `sha` of `project` holds, none for a project whose directory is gone.
+      def jobs(project, sha)
+        @jobs[project] = [sha, held_jobs(project, sha)] unless @jobs[project]&.first == sha
+        @jobs[project].last
+      end
+
       private
+
+      def held_jobs(project, sha) = File.directory?(project) ? @git.call(project).jobs(sha) : []
 
       def repository(project) = File.directory?(project) ? @git.call(project).repository : nil
     end

@@ -2,6 +2,7 @@
 
 require_relative "../test_helper"
 require_relative "../support/fake_git"
+require_relative "../support/noting_git"
 require_relative "../support/job_checkout"
 require "fun_ci/console/board_data"
 require "fun_ci/persistence/database"
@@ -95,7 +96,32 @@ class TestBoardDataJobs < Minitest::Test
     assert_equal(["soak"], board.jobs(board.runs).map(&:name))
   end
 
+  def test_should_list_no_job_whose_script_the_newest_commit_lacks
+    project = project_with_a_job("soak.sh")
+    FunCi::Persistence::PipelineRun.create(@db, commit_hash: "abc1234", branch: "main", project_path: project)
+    git = ->(dir) { FakeGit.new(dir, uncommitted: %w[soak]) }
+    checkouts = FunCi::Console::CheckoutLookup.new(git: git)
+    board = FunCi::Console::BoardData.new(@db, seams: FunCi::Console::BoardSeams.new(checkouts: checkouts))
+
+    assert_empty board.jobs(board.runs)
+  end
+
+  def test_should_ask_for_the_jobs_of_the_commit_of_the_project_s_newest_run
+    project = project_with_a_job("soak.sh")
+    %w[abc1234 def5678].zip(%w[main fix]).each { |sha, branch| run_of(project, sha, branch) }
+    asked = []
+    checkouts = FunCi::Console::CheckoutLookup.new(git: ->(dir) { NotingGit.new(FakeGit.new(dir), asked) })
+    board = FunCi::Console::BoardData.new(@db, seams: FunCi::Console::BoardSeams.new(checkouts: checkouts))
+    board.jobs(board.runs)
+
+    assert_equal %w[def5678], asked
+  end
+
   private
+
+  def run_of(project, sha, branch)
+    FunCi::Persistence::PipelineRun.create(@db, commit_hash: sha, branch: branch, project_path: project)
+  end
 
   def project_with_a_job(script)
     project = File.join(@dir, "project")

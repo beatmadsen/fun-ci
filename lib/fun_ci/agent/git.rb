@@ -18,8 +18,9 @@ module FunCi
       def toplevel = File.realpath(git("rev-parse", "--show-toplevel"))
 
       # The jobs the commit holds, asked of the project's top directory, since
-      # an agent runs from any folder of it (Jobs::Committed).
-      def jobs(rev) = Jobs::Committed.new(toplevel).jobs(rev)
+      # an agent runs from any folder of it (Jobs::Committed); outside a
+      # repository, the directory's own, as the console asks of one.
+      def jobs(rev) = Jobs::Committed.new(top || @dir).jobs(rev)
 
       # The real path of the repository's git common directory, which every
       # checkout of it shares (Pipeline::Worktrees#repository), or nil when git fails.
@@ -33,6 +34,11 @@ module FunCi
       def branch = git("branch", "--show-current").to_s
 
       private
+
+      def top
+        path = git("rev-parse", "--show-toplevel")
+        path && File.realpath(path)
+      end
 
       # Its first line of output, or nil when git fails.
       def git(*)

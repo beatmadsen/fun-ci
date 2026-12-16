@@ -63,6 +63,18 @@ class TestAgentGit < Minitest::Test
     assert_equal %w[held], FunCi::Agent::Git.new(File.join(@project.dir, "sub")).jobs("HEAD").map(&:name)
   end
 
+  # The console asks of every project on its board, whether or not git still knows it.
+  def test_should_list_a_directory_s_own_jobs_outside_a_repository
+    Dir.mktmpdir do |dir|
+      script = File.join(dir, ".fun-ci", "daily", "own.sh")
+      FileUtils.mkdir_p(File.dirname(script))
+      File.write(script, "#!/bin/sh\n")
+      File.chmod(0o755, script)
+
+      assert_equal %w[own], FunCi::Agent::Git.new(dir).jobs("HEAD").map(&:name)
+    end
+  end
+
   def test_should_name_no_repository_outside_one
     Dir.mktmpdir { |dir| assert_nil FunCi::Agent::Git.new(dir).repository }
   end
