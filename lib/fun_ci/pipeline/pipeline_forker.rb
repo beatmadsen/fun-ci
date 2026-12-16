@@ -5,8 +5,8 @@ require_relative "../persistence/pipeline_recorder"
 require_relative "trigger_params"
 require_relative "../setup/project_config"
 require_relative "../trunk/first_fetch"
+require_relative "../jobs/committed"
 require_relative "../jobs/due_jobs"
-require_relative "../jobs/folders"
 require_relative "../jobs/job_fork"
 require_relative "../leftovers/cleanup_wording"
 require_relative "../leftovers/daily_start"
@@ -61,13 +61,15 @@ module FunCi
       # Which jobs are due, and when each one's turn comes, is read before any
       # fork, which must not inherit the connection. fork: what starts each,
       # with the project's worktrees, whose repository is read once for both.
-      def self.start_due_jobs(commit, db_path, fork: Jobs::JobFork.new(project: Dir.pwd, db_path: db_path))
-        due_jobs(db_path, fork.checkout).each { |job, at| fork.start(job, commit, at: at) }
+      # committed: what lists the jobs the commit holds.
+      def self.start_due_jobs(commit, db_path, fork: Jobs::JobFork.new(project: Dir.pwd, db_path: db_path),
+                              committed: Jobs::Committed.new(Dir.pwd))
+        due_jobs(db_path, fork.checkout, committed.jobs(commit.sha)).each { |job, at| fork.start(job, commit, at: at) }
       end
 
-      def self.due_jobs(db_path, checkout)
+      def self.due_jobs(db_path, checkout, jobs)
         db = Persistence::Database.connection(db_path)
-        Jobs::DueJobs.new(checkout, db, Jobs::Folders.new(checkout.project).jobs, now: Time.now).starts
+        Jobs::DueJobs.new(checkout, db, jobs, now: Time.now).starts
       ensure
         db&.close
       end

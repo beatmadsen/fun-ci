@@ -3,6 +3,7 @@
 require_relative "../test_helper"
 require "fun_ci/pipeline/pipeline_forker"
 require "fun_ci/persistence/database"
+require "fun_ci/jobs/folders"
 require "tmpdir"
 
 # The post-commit hook's run starts each due job at its turn (Jobs::Schedule,
@@ -14,6 +15,11 @@ class TestPipelineForkerJobStarts < Minitest::Test
   # Keeps what it is asked to start, and starts nothing.
   Starts = Struct.new(:calls, :checkout) do
     def start(job, _commit, at:) = calls << [job.name, at]
+  end
+
+  # Lists the project's own scripts, as a commit that holds them all would.
+  Listing = Struct.new(:project) do
+    def jobs(_rev) = FunCi::Jobs::Folders.new(project).jobs
   end
 
   def setup
@@ -29,7 +35,8 @@ class TestPipelineForkerJobStarts < Minitest::Test
     starts = Starts.new([], FunCi::Jobs::Checkout.new(project: @project, repository: "/repositories/project/.git"))
     Dir.chdir(@project) do
       FunCi::Pipeline::PipelineForker.start_due_jobs(FunCi::Pipeline::Commit.new(sha: "a" * 40, branch: "main"),
-                                                     @db.filename("main"), fork: starts)
+                                                     @db.filename("main"), fork: starts,
+                                                                           committed: Listing.new(@project))
     end
 
     assert_equal 43_200, starts.calls.last.last - starts.calls.first.last
