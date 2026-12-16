@@ -30,7 +30,11 @@ jobs:
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.4"
+      # bash by name runs with pipefail: a script that dies while piped into tee
+      # fails the step, where the default shell would leave it green with no
+      # outputs and every lane skipped.
       - id: lanes
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
