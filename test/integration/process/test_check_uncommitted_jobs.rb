@@ -10,14 +10,12 @@ require "fun_ci/setup/setup_checker"
 class TestCheckUncommittedJobs < Minitest::Test
   def setup
     @project = GitProject.create
-    @project.write_stage_scripts { "exit 0" }
-    @project.write(".fun-ci/daily/kept.sh", "#!/bin/sh\nexit 0\n", mode: 0o755)
-    @project.commit("start")
   end
 
   def teardown = @project.remove
 
   def test_should_warn_of_a_job_script_no_commit_holds
+    commit_kept_job
     @project.write(".fun-ci/daily/fresh.sh", "#!/bin/sh\nexit 0\n", mode: 0o755)
 
     code, output = check
@@ -28,12 +26,30 @@ class TestCheckUncommittedJobs < Minitest::Test
   end
 
   def test_should_not_warn_of_a_job_script_a_commit_holds
+    commit_kept_job
     _, output = check
 
     refute_includes output, "Warning"
   end
 
+  def test_should_not_warn_where_no_commit_keeps_fun_ci
+    @project.commit_empty("start")
+    @project.write_stage_scripts { "exit 0" }
+    @project.write(".fun-ci/daily/own.sh", "#!/bin/sh\nexit 0\n", mode: 0o755)
+
+    code, output = check
+
+    assert_equal 0, code
+    refute_includes output, "own.sh is in no commit"
+  end
+
   private
+
+  def commit_kept_job
+    @project.write_stage_scripts { "exit 0" }
+    @project.write(".fun-ci/daily/kept.sh", "#!/bin/sh\nexit 0\n", mode: 0o755)
+    @project.commit("start")
+  end
 
   def check
     out = StringIO.new

@@ -9,6 +9,8 @@ module FunCi
     # as `fun-ci check`'s warnings: a job starts from a commit, so none runs
     # the job until the script is committed. Git is asked only inside a
     # repository, and a repository with no commit yet has nothing to compare.
+    # A HEAD that holds nothing under .fun-ci/ has the working tree's jobs, as
+    # a trigger does, so none is missing.
     class UncommittedJobs
       def initialize(project_root)
         @project_root = project_root
@@ -21,10 +23,7 @@ module FunCi
       def missing
         return [] unless File.exist?(File.join(@project_root, ".git"))
 
-        listing = Jobs::Committed.tree(@project_root, "HEAD")
-        return [] unless listing
-
-        held = Jobs::Folders.new(@project_root, Jobs::Committed::Tree.new(listing)).jobs.map(&:name)
+        held = Jobs::Committed.new(@project_root).jobs("HEAD").map(&:name)
         Jobs::Folders.new(@project_root).jobs.reject { |job| held.include?(job.name) }
       end
 
