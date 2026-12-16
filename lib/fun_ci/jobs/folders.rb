@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative "disk_scripts"
 require_relative "job"
 
 module FunCi
@@ -12,39 +13,43 @@ module FunCi
       # A name a command line keeps whole, since agents paste it: fun-ci why --job NAME.
       NAME = /\A[A-Za-z0-9._-]+\z/
 
-      def initialize(project_root)
-        @fun_ci_dir = File.join(project_root, ".fun-ci")
+      # `listing` answers `scripts`: entries of cadence, file name and
+      # whether it is executable (DiskScripts, the working tree's, by default).
+      def initialize(project_root, listing = DiskScripts.new(project_root))
+        @project_root = project_root
+        @listing = listing
       end
 
       # By name.
       def jobs
         all = scripts
         twice = twice(all)
-        all.select { |job| runnable?(job) && NAME.match?(job.name) && !twice.include?(job.name) }.sort_by(&:name)
+        all.select { |script| script.executable && NAME.match?(script.name) && !twice.include?(script.name) }
+           .sort_by(&:name).map { |script| job(script) }
       end
 
       def errors
         all = scripts
-        all.reject { |job| runnable?(job) }.map { |job| "#{path(job)} is not executable" } +
-          all.reject { |job| NAME.match?(job.name) }.map { |job| misnamed(job) } +
+        all.reject(&:executable).map { |script| "#{path(script)} is not executable" } +
+          all.reject { |script| NAME.match?(script.name) }.map { |script| misnamed(script) } +
           twice(all).map { |name| "the job #{name} is in both .fun-ci/daily/ and .fun-ci/weekly/: rename one" }
       end
 
       private
 
-      def runnable?(job) = File.executable?(job.script)
-      def path(job) = ".fun-ci/#{job.cadence}/#{job.name}.sh"
-      def misnamed(job) = "the job '#{job.name}' needs a name of letters, digits, '.', '_' and '-': rename #{path(job)}"
-
-      def twice(all) = all.group_by(&:name).select { |_, jobs| jobs.size > 1 }.keys.sort
-
-      def scripts
-        CADENCES.flat_map do |cadence|
-          Dir.glob("*.sh", base: File.join(@fun_ci_dir, cadence)).map do |file|
-            Job.new(name: File.basename(file, ".sh"), cadence: cadence, script: File.join(@fun_ci_dir, cadence, file))
-          end
-        end
+      def job(script)
+        Job.new(name: script.name, cadence: script.cadence, script: File.join(@project_root, path(script)))
       end
+
+      def path(script) = ".fun-ci/#{script.cadence}/#{script.file}"
+
+      def misnamed(script)
+        "the job '#{script.name}' needs a name of letters, digits, '.', '_' and '-': rename #{path(script)}"
+      end
+
+      def twice(all) = all.group_by(&:name).select { |_, found| found.size > 1 }.keys.sort
+
+      def scripts = @listing.scripts
     end
   end
 end
