@@ -51,10 +51,11 @@ jobs:
           bundler-cache: true
       - run: bundle exec rake mutation
 
-  # Over 6000 mutants take hours in one job, so twelve jobs take a shard each and
-  # mutation-rust-score judges them together. Six shards took 4.5 of GitHub's 6
-  # hours per job in October and ran out of time from November; twelve take about
-  # half of it.
+  # Over 6000 mutants take hours in one job, so eighteen jobs take a shard each
+  # and mutation-rust-score judges them together. A mutant costs about 50 s of
+  # build and test, two at a time on a runner: twelve shards of 544 mutants took
+  # 172 to 300 minutes each of GitHub's 6 hours per job (14 December 2026).
+  # Eighteen hold 363 each.
   mutation-rust:
     needs: changes
     if: needs.changes.outputs.rust == 'true'
@@ -62,7 +63,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
     steps:
       - uses: actions/checkout@v7
       - run: rustup toolchain install
@@ -73,7 +74,7 @@ jobs:
         with:
           ruby-version: "3.4"
           bundler-cache: true
-      - run: bundle exec rake "mutation:rust:shard[${{ matrix.shard }},12]"
+      - run: bundle exec rake "mutation:rust:shard[${{ matrix.shard }},18]"
       - uses: actions/upload-artifact@v7
         with:
           name: mutants-shard-${{ matrix.shard }}
@@ -93,4 +94,4 @@ jobs:
         with:
           pattern: mutants-shard-*
           path: renderer/mutants-shards
-      - run: bundle exec rake "mutation:rust:score[12]"
+      - run: bundle exec rake "mutation:rust:score[18]"
