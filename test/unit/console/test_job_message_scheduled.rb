@@ -7,7 +7,7 @@ require "fun_ci/console/job_message"
 # carries it (renderer-protocol.md, `board`; AT-13.28): when it starts, and
 # no start or change of its run, which has not begun.
 class TestJobMessageScheduled < Minitest::Test
-  Standing = Data.define(:project, :name, :cadence, :state, :run, :due_at, :starts_at)
+  Standing = Data.define(:project, :name, :cadence, :state, :run, :due_at, :starts_at, :sha)
 
   STARTS = Time.utc(2026, 10, 2, 12, 10)
   RUN = { id: 8, commit_hash: "b" * 40, branch: "main", status: "scheduled", started_at: "2026-10-02T12:10:00.000Z",
@@ -29,10 +29,14 @@ class TestJobMessageScheduled < Minitest::Test
     refute_includes job_message.keys, :updated_at
   end
 
+  def test_should_carry_no_sha_for_a_job_waiting_its_turn
+    refute_includes job_message.keys, :sha
+  end
+
   private
 
   def job_message
     FunCi::Console::JobMessage.from(Standing.new(project: "/p", name: "soak", cadence: "weekly", state: "scheduled",
-                                                 run: RUN, due_at: nil, starts_at: STARTS))
+                                                 run: RUN, due_at: nil, starts_at: STARTS, sha: nil))
   end
 end

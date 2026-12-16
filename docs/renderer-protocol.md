@@ -128,9 +128,10 @@ The full state to show. Always complete — never a diff.
   job carries `starts_at`, when its turn comes (epoch seconds), in place of
   `started_at` and `updated_at`, since its run has not begun:
   `{"project": "/src/app", "name": "asan", "cadence": "daily",
-  "status": "scheduled", "run_id": 10, "sha": "3a1f9c2...", "branch": "main",
-  "starts_at": 1790000600}`. A renderer older than 2.3.0 shows it in a state
-  it doesn't know.
+  "status": "scheduled", "run_id": 10, "branch": "main",
+  "starts_at": 1790000600}`. It carries no `sha` either: the commit it runs is
+  the branch's head when its turn comes, so the renderer names the branch alone.
+  A renderer older than 2.3.0 shows it in a state it doesn't know.
   The run's fields are those of the job's latest run, and are left out for a
   job that never ran; `updated_at` is when it ended, or started while it
   runs. `due_at` is when the job is due again, left out while it is due now

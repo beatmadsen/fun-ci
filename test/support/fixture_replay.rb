@@ -8,6 +8,8 @@ require "fun_ci/console/cancelled_folding"
 require "fun_ci/console/row_order"
 require "fun_ci/console/job_row"
 require_relative "console_fakes"
+require "fun_ci/jobs/job"
+require "fun_ci/jobs/due"
 require "fun_ci/jobs/standings"
 
 # Replays a contract fixture (contract/fixtures/*.jsonl) against

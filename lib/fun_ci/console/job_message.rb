@@ -15,16 +15,17 @@ module FunCi
 
       def self.from(standing, hidden: nil)
         { project: standing.project, name: standing.name, cadence: standing.cadence,
-          status: STATUS.fetch(standing.state, standing.state), **run(standing.run, standing.starts_at),
+          status: STATUS.fetch(standing.state, standing.state), **run(standing),
           due_at: standing.due_at&.to_i, hidden: hidden }.compact
       end
 
       # What the latest run says: which, on what, and when; a run waiting its
-      # turn (Jobs::Schedule) has not started, and says when it starts.
-      def self.run(run, starts_at)
-        return {} unless run
+      # turn (Jobs::Schedule) has not started, says when it starts, and has no
+      # commit yet (Standing#sha is nil).
+      def self.run(standing)
+        return {} unless (run = standing.run)
 
-        { run_id: run[:id], sha: run[:commit_hash], branch: run[:branch], **times(run, starts_at) }
+        { run_id: run[:id], sha: standing.sha, branch: run[:branch], **times(run, standing.starts_at) }
       end
 
       def self.times(run, starts_at)
