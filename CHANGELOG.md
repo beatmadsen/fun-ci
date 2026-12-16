@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-16
+
 ### Added
 - Once a day, a background run removes fun-ci's leftovers on its own, after
   its stages, with `fun-ci prune --leftovers --daily`. It leaves the
