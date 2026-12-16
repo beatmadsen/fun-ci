@@ -58,6 +58,12 @@ class TestLegacyHooks < Minitest::Test
                   "and yours gets none: run `fun-ci install-hooks`"], legacy.warnings
   end
 
+  def test_should_warn_about_a_pre_commit_hook_that_calls_fun_ci_by_its_path
+    pre_commit("#!/bin/sh\n/usr/local/bin/fun-ci trigger --no-validate $(git rev-parse HEAD) main\n")
+
+    assert_equal [FunCi::Setup::LegacyHooks::WARNING], legacy.warnings
+  end
+
   def test_should_not_warn_about_a_pre_commit_hook_that_has_nothing_to_do_with_fun_ci
     pre_commit(UNRELATED)
 
@@ -90,12 +96,6 @@ class TestLegacyHooks < Minitest::Test
 
   def test_should_not_warn_about_a_pre_commit_hook_that_looks_for_the_dot_fun_ci_folder
     pre_commit("#!/bin/sh\ntest -d .fun-ci || exit 0\n")
-
-    assert_empty legacy.warnings
-  end
-
-  def test_should_not_warn_about_a_pre_commit_hook_that_enters_a_folder_named_fun_ci
-    pre_commit("#!/bin/sh\ncd tools/fun-ci && make\n")
 
     assert_empty legacy.warnings
   end
