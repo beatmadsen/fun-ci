@@ -38,9 +38,27 @@ class TestPlatformRelease < Minitest::Test
   end
 
   def test_should_stop_when_no_run_for_the_commit_succeeded
-    error = assert_raises(PlatformRelease::NotReady) { PlatformRelease.run_id([{ "databaseId" => 7, "conclusion" => "" }]) }
+    assert_raises(PlatformRelease::NotReady) { PlatformRelease.run_id([{ "databaseId" => 7, "conclusion" => "failure" }]) }
+  end
 
-    assert_includes error.message, "no successful Gems run"
+  def test_should_say_to_push_a_commit_that_has_no_gems_run
+    assert_equal "no Gems run for this commit: push it and wait for CI", PlatformRelease.unready([])
+  end
+
+  def test_should_say_to_wait_for_a_run_that_has_not_finished
+    assert_equal "Gems run 7 for this commit has not finished: wait for it",
+                 PlatformRelease.unready([{ "databaseId" => 7, "conclusion" => "" }])
+  end
+
+  def test_should_name_the_command_that_runs_a_failed_run_s_failed_jobs_again
+    assert_includes PlatformRelease.unready([{ "databaseId" => 7, "conclusion" => "failure" }]),
+                    "`gh run rerun 7 --failed` runs them again"
+  end
+
+  def test_should_say_how_the_newest_run_ended
+    runs = [{ "databaseId" => 9, "conclusion" => "cancelled" }, { "databaseId" => 7, "conclusion" => "failure" }]
+
+    assert_includes PlatformRelease.unready(runs), "Gems run 9 for this commit did not succeed (cancelled)"
   end
 
   def test_should_hand_each_gem_rubygems_lacks_to_the_pusher

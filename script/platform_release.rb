@@ -28,7 +28,18 @@ module PlatformRelease
 
   def self.run_id(runs)
     run = runs.find { |candidate| candidate["conclusion"] == "success" }
-    run ? run["databaseId"] : raise(NotReady, "no successful Gems run for this commit: push it and wait for CI")
+    run ? run["databaseId"] : raise(NotReady, unready(runs))
+  end
+
+  # runs: the commit's Gems runs, newest first, none of which succeeded.
+  def self.unready(runs)
+    return "no Gems run for this commit: push it and wait for CI" if runs.empty?
+
+    id, conclusion = runs.first.values_at("databaseId", "conclusion")
+    return "Gems run #{id} for this commit has not finished: wait for it" if conclusion.to_s.empty?
+
+    "Gems run #{id} for this commit did not succeed (#{conclusion}): `gh run view #{id}` shows its failed jobs, " \
+      "and `gh run rerun #{id} --failed` runs them again"
   end
 
   # published: the versions rubygems.org lists, each { "number", "platform" }.
