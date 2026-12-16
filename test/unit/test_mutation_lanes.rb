@@ -14,6 +14,10 @@ class TestMutationLanes < Minitest::Test
     assert_equal({ "ruby" => true, "rust" => false }, MutationLanes.for(["test/unit/test_cli.rb"]))
   end
 
+  def test_should_run_the_ruby_lane_when_its_rake_tasks_changed
+    assert_equal({ "ruby" => true, "rust" => false }, MutationLanes.for(["script/mutation_tasks.rb"]))
+  end
+
   def test_should_run_the_rust_lane_when_the_renderer_changed
     assert_equal({ "ruby" => false, "rust" => true }, MutationLanes.for(["renderer/src/screen.rs"]))
   end

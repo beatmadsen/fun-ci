@@ -40,27 +40,7 @@ end
 
 RuboCop::RakeTask.new
 
-require_relative "test/support/mutation_scope"
-MUTATED = MutationScope.sources
-
-# Mutineer runs a mutant's covering tests serially and kills a run that passes
-# ten seconds. It is handed only the tests that can run lib code; `rake test`
-# runs them all.
-def mutation_tests = MutationScope.tests(FileList[TEST_LANES.fetch("test")].exclude("test/test_helper.rb").to_a)
-
-def mutineer(*extra)
-  tests = mutation_tests.flat_map { |file| ["--test", file] }
-  command = ["bundle", "exec", "mutineer", "run", *MUTATED, *tests, "--strategy", "redefine", *extra]
-  sh({ "MUTATION_TESTING" => "1", "RUBYOPT" => "-Ilib -Itest" }, *command, verbose: false)
-end
-
-desc "Mutation testing over lib (Ruby >= 3.4); fails below the threshold in .mutineer.yml"
-task(:mutation) { mutineer }
-
-namespace :mutation do
-  desc "Mutation testing over lines changed since REV (HEAD by default); a prompt to look, not a verdict"
-  task(:changed, [:rev]) { |_, args| mutineer("--since", args[:rev] || "HEAD") }
-end
+require_relative "script/mutation_tasks"
 
 RENDERER_MANIFEST = File.expand_path("renderer/Cargo.toml", __dir__)
 

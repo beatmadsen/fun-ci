@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative "require_graph"
 require_relative "require_walk"
 
 # What the mutation lane mutates: all of lib/. The Rakefile mutates these
@@ -16,6 +17,13 @@ module MutationScope
   def self.tests(files) = files.select { |file| walk(file).reaches_lib? }
 
   def self.tests_left_out(files) = files - tests(files)
+
+  # Those of the test +files+ whose requires reach one of the +changed+ lib
+  # files: no other test can run a line of them, so no other can kill a mutant
+  # of `mutation:changed`.
+  def self.tests_reaching(files, changed, graph = RequireGraph.new(method(:text)))
+    files.select { |file| graph.closure(file).intersect?(changed) }
+  end
 
   # The require-like lines of the files the left-out tests reach that the walk
   # could not follow: through one of them a left-out test might run lib code.

@@ -20,9 +20,13 @@ module StatementCoverage
   # A Coverage.result with each one-line method's calls on its line, and
   # each continuation line inside a method counted as its statement is.
   # `read` answers a file's lines.
-  def self.fold(result, read: File.method(:readlines))
+  def self.fold(result, read: method(:source))
     result.to_h { |path, data| [path, data.is_a?(Hash) && data[:methods] ? counted(data, read.call(path)) : data] }
   end
+
+  # A file's lines, read from disk once: the lane's files don't change while
+  # it runs, and every test file and mutant it forks folds a result.
+  def self.source(path) = (@sources ||= {})[path] ||= File.readlines(path)
 
   def self.counted(data, source)
     lines = data[:lines].dup

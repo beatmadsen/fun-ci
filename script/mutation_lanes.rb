@@ -9,7 +9,7 @@
 module MutationLanes
   SHARED = ["Rakefile", ".github/workflows/mutation.yml"].freeze
   FEEDS = {
-    "ruby" => ["lib/", "test/", "Gemfile", "Gemfile.lock", ".mutineer.yml", *SHARED],
+    "ruby" => ["lib/", "test/", "Gemfile", "Gemfile.lock", ".mutineer.yml", "script/mutation_tasks.rb", *SHARED],
     "rust" => ["renderer/", "contract/", "rust-toolchain.toml", *SHARED]
   }.freeze
 
