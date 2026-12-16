@@ -44,7 +44,7 @@ pub struct Offer {
 #[must_use]
 pub fn keys(board: &Board) -> Offer {
     if let Some((name, sha)) = confirming(board) {
-        let question = format!("Cancel {name} ({})?", short_sha(sha));
+        let question = if sha.is_empty() { format!("Cancel {name}?") } else { format!("Cancel {name} ({})?", short_sha(sha)) };
         return Offer { question: Some(question), keys: vec![("y", "yes"), ("n", "no")] };
     }
     hiding::asked(board).unwrap_or_else(|| Offer { question: None, keys: acting(board) })

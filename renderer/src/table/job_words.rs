@@ -59,9 +59,11 @@ fn starts(job: &Job, now_ms: i64) -> String {
     }
 }
 
-/// `wip/foo 9e0b1d4`: the branch and commit the run tested.
+/// `wip/foo 9e0b1d4`: the branch and commit the run tested; the branch alone
+/// for a job waiting its turn, which has no commit yet.
 fn commit(job: &Job) -> String {
-    format!("{} {}", job.branch.as_deref().unwrap_or_default(), short_sha(job.sha.as_deref().unwrap_or_default()))
+    let branch = job.branch.as_deref().unwrap_or_default();
+    job.sha.as_deref().map_or_else(|| branch.to_string(), |sha| format!("{branch} {}", short_sha(sha)))
 }
 
 /// How long the latest run ran, in seconds.

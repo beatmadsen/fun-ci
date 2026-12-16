@@ -16,8 +16,8 @@ frame 0001 at 100x32
   |
   |          D A I L Y   &   W E E K L Y   ──────────────────────────────────────────────────────
   |        ▌   mutation          daily  ⠙      running on main 3a1f9c2 · 5m                  5m
-  |            asan              daily  ◔      starts in 3m on main 3a1f9c2
-  |            fuzz              daily  ◔      starts in 13m on main 3a1f9c2
+  |            asan              daily  ◔      starts in 3m on main
+  |            fuzz              daily  ◔      starts in 13m on main
   |            lint-deep         daily  ◌      due · runs on your next commit
   |            soak              weekly ✓      passed on wip/foo 9e0b1d4 · due in 6d        22h
   |
@@ -34,8 +34,8 @@ frame 0001 at 100x32
   :BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
   :BBBBBBBBBBHBHBHBHBHBBBHBBBHBHBHBHBHBHBBBIIIIIIIIIJJJJJJJJJKKKKKKKKKLLLLLLLLLMMMMMMMMMNNNNNNNNNBBBBBB
   :BBBBBBBBOBBBPPPPPPPPBBBBBBBBBBHHHHHBBOBBBBBBOOOOOOOBOOBOOOOBOOOOOOOBOBOOBBBBBBBBBBBBBBBBBBQQBBBBBBBB
-  :BBBBBBBBBBBBPPPPBBBBBBBBBBBBBBHHHHHBBQBBBBBBQQQQQQBQQBQQBQQBQQQQBQQQQQQQBBBBBBBBBBBBBBBBBBBBBBBBBBBB
-  :BBBBBBBBBBBBPPPPBBBBBBBBBBBBBBHHHHHBBQBBBBBBQQQQQQBQQBQQQBQQBQQQQBQQQQQQQBBBBBBBBBBBBBBBBBBBBBBBBBBB
+  :BBBBBBBBBBBBPPPPBBBBBBBBBBBBBBHHHHHBBQBBBBBBQQQQQQBQQBQQBQQBQQQQBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
+  :BBBBBBBBBBBBPPPPBBBBBBBBBBBBBBHHHHHBBQBBBBBBQQQQQQBQQBQQQBQQBQQQQBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
   :BBBBBBBBBBBBPPPPPPPPPBBBBBBBBBHHHHHBBQBBBBBBRRRBRBRRRRBRRBRRRRBRRRRBRRRRRRBBBBBBBBBBBBBBBBBBBBBBBBBB
   :BBBBBBBBBBBBDDDDBBBBBBBBBBBBBBSSSSSSBEBBBBBBEEEEEEBEEBEEEEEEEBEEEEEEEBEBEEEBEEBEEBBBBBBBBGGGBBBBBBBB
   :BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
@@ -54,8 +54,8 @@ frame 0002 at 100x32
   |
   |          D A I L Y   &   W E E K L Y   ──────────────────────────────────────────────────────
   |        ▌   mutation          daily  ⠹      running on main 3a1f9c2 · 5m                  5m
-  |            asan              daily  ◔      starts in 3m on main 3a1f9c2
-  |            fuzz              daily  ◔      starts in 13m on main 3a1f9c2
+  |            asan              daily  ◔      starts in 3m on main
+  |            fuzz              daily  ◔      starts in 13m on main
   |            lint-deep         daily  ◌      due · runs on your next commit
   |            soak              weekly ✓      passed on wip/foo 9e0b1d4 · due in 6d        22h
   |
@@ -72,8 +72,8 @@ frame 0002 at 100x32
   :BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
   :BBBBBBBBBBHBHBHBHBHBBBHBBBHBHBHBHBHBHBBBIIIIIIIIIJJJJJJJJJKKKKKKKKKLLLLLLLLLMMMMMMMMMNNNNNNNNNBBBBBB
   :BBBBBBBBOBBBPPPPPPPPBBBBBBBBBBHHHHHBBOBBBBBBOOOOOOOBOOBOOOOBOOOOOOOBOBOOBBBBBBBBBBBBBBBBBBQQBBBBBBBB
-  :BBBBBBBBBBBBPPPPBBBBBBBBBBBBBBHHHHHBBQBBBBBBQQQQQQBQQBQQBQQBQQQQBQQQQQQQBBBBBBBBBBBBBBBBBBBBBBBBBBBB
-  :BBBBBBBBBBBBPPPPBBBBBBBBBBBBBBHHHHHBBQBBBBBBQQQQQQBQQBQQQBQQBQQQQBQQQQQQQBBBBBBBBBBBBBBBBBBBBBBBBBBB
+  :BBBBBBBBBBBBPPPPBBBBBBBBBBBBBBHHHHHBBQBBBBBBQQQQQQBQQBQQBQQBQQQQBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
+  :BBBBBBBBBBBBPPPPBBBBBBBBBBBBBBHHHHHBBQBBBBBBQQQQQQBQQBQQQBQQBQQQQBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
   :BBBBBBBBBBBBPPPPPPPPPBBBBBBBBBHHHHHBBQBBBBBBRRRBRBRRRRBRRBRRRRBRRRRBRRRRRRBBBBBBBBBBBBBBBBBBBBBBBBBB
   :BBBBBBBBBBBBDDDDBBBBBBBBBBBBBBSSSSSSBEBBBBBBEEEEEEBEEBEEEEEEEBEEEEEEEBEBEEEBEEBEEBBBBBBBBGGGBBBBBBBB
   :BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
@@ -87,9 +87,9 @@ frame 0003 at 100x32
   |
   |          D A I L Y   &   W E E K L Y   ──────────────────────────────────────────────────────
   |        ▌   mutation          daily  ⠸      running on main 3a1f9c2 · 5m                  5m
-  |            asan              daily  ◔      starts in 3m on main 3a1f9c2
+  |            asan              daily  ◔      starts in 3m on main
   |        ▗▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▖
-  |            fuzz              daily  ◔      starts in 13m on main 3a1f9c2
+  |            fuzz              daily  ◔      starts in 13m on main
   |        ▝▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▘
   |            lint-deep         daily  ◌      due · runs on your next commit
   |            soak              weekly ✓      passed on wip/foo 9e0b1d4 · due in 6d        22h
@@ -105,9 +105,9 @@ frame 0003 at 100x32
   :mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
   :qqqqqqqqqq6q6q6q6q6qqq6qqq6q6q6q6q6q6qqq777777777888888888999999999αααααααααβββββββββγγγγγγγγγqqqqqq
   :ssssssssδsssεεεεεεεεssssssssssζζζζζssδssssssδδδδδδδsδδsδδδδsδδδδδδδsδsδδssssssssssssssssssηηssssssss
-  :BBBBBBBBBBBBPPPPBBBBBBBBBBBBBBHHHHHBBQBBBBBBQQQQQQBQQBQQBQQBQQQQBQQQQQQQBBBBBBBBBBBBBBBBBBBBBBBBBBBB
+  :BBBBBBBBBBBBPPPPBBBBBBBBBBBBBBHHHHHBBQBBBBBBQQQQQQBQQBQQBQQBQQQQBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
   :BBBBBBBBθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθBBBBBB
-  :BBBBBBBBιιιικκκκιιιιιιιιιιιιιιλλλλλιιμιιιιιιμμμμμμιμμιμμμιμμιμμμμιμμμμμμμιιιιιιιιιιιιιιιιιιιιιBBBBBB
+  :BBBBBBBBιιιικκκκιιιιιιιιιιιιιιλλλλλιιμιιιιιιμμμμμμιμμιμμμιμμιμμμμιιιιιιιιιιιιιιιιιιιιιιιιιιιιιBBBBBB
   :BBBBBBBBθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθBBBBBB
   :BBBBBBBBBBBBPPPPPPPPPBBBBBBBBBHHHHHBBQBBBBBBRRRBRBRRRRBRRBRRRRBRRRRBRRRRRRBBBBBBBBBBBBBBBBBBBBBBBBBB
   :BBBBBBBBBBBBDDDDBBBBBBBBBBBBBBSSSSSSBEBBBBBBEEEEEEBEEBEEEEEEEBEEEEEEEBEBEEEBEEBEEBBBBBBBBGGGBBBBBBBB
@@ -125,9 +125,9 @@ frame 0004 at 100x32
   |
   |          D A I L Y   &   W E E K L Y   ──────────────────────────────────────────────────────
   |        ▌   mutation          daily  ⠼      running on main 3a1f9c2 · 5m                  5m
-  |            asan              daily  ◔      starts in 3m on main 3a1f9c2
+  |            asan              daily  ◔      starts in 3m on main
   |        ▗▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▖
-  |            fuzz              daily  ◔      starts in 13m on main 3a1f9c2
+  |            fuzz              daily  ◔      starts in 13m on main
   |        ▝▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▘
   |            lint-deep         daily  ◌      due · runs on your next commit
   |            soak              weekly ✓      passed on wip/foo 9e0b1d4 · due in 6d        22h
@@ -143,9 +143,9 @@ frame 0004 at 100x32
   :mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
   :qqqqqqqqqq6q6q6q6q6qqq6qqq6q6q6q6q6q6qqq777777777888888888999999999αααααααααβββββββββγγγγγγγγγqqqqqq
   :ssssssssδsssεεεεεεεεssssssssssζζζζζssδssssssδδδδδδδsδδsδδδδsδδδδδδδsδsδδssssssssssssssssssηηssssssss
-  :BBBBBBBBBBBBPPPPBBBBBBBBBBBBBBHHHHHBBQBBBBBBQQQQQQBQQBQQBQQBQQQQBQQQQQQQBBBBBBBBBBBBBBBBBBBBBBBBBBBB
+  :BBBBBBBBBBBBPPPPBBBBBBBBBBBBBBHHHHHBBQBBBBBBQQQQQQBQQBQQBQQBQQQQBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
   :BBBBBBBBθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθBBBBBB
-  :BBBBBBBBιιιικκκκιιιιιιιιιιιιιιλλλλλιιμιιιιιιμμμμμμιμμιμμμιμμιμμμμιμμμμμμμιιιιιιιιιιιιιιιιιιιιιBBBBBB
+  :BBBBBBBBιιιικκκκιιιιιιιιιιιιιιλλλλλιιμιιιιιιμμμμμμιμμιμμμιμμιμμμμιιιιιιιιιιιιιιιιιιιιιιιιιιιιιBBBBBB
   :BBBBBBBBθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθθBBBBBB
   :BBBBBBBBBBBBPPPPPPPPPBBBBBBBBBHHHHHBBQBBBBBBRRRBRBRRRRBRRBRRRRBRRRRBRRRRRRBBBBBBBBBBBBBBBBBBBBBBBBBB
   :BBBBBBBBBBBBDDDDBBBBBBBBBBBBBBSSSSSSBEBBBBBBEEEEEEBEEBEEEEEEEBEEEEEEEBEBEEEBEEBEEBBBBBBBBGGGBBBBBBBB

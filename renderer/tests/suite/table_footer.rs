@@ -33,6 +33,13 @@ fn the_keys_offer_cancel_while_a_job_waits_its_turn_to_start() {
 }
 
 #[test]
+fn the_cancel_prompt_for_a_waiting_job_without_a_sha_names_no_commit() {
+    let jobs = json!({"jobs": [{"name": "soak", "cadence": "weekly", "status": "scheduled", "branch": "main", "starts_at": NOW + 480}],
+                      "cursor": 1, "confirming": true});
+    assert_eq!(keys(&board("passed", &jobs)).question.as_deref(), Some("Cancel soak?"));
+}
+
+#[test]
 fn the_keys_leave_cancel_out_when_nothing_can_be_cancelled() {
     assert_eq!(keys(&board("passed", &json!({}))).keys, [("j/k", "move"), ("h", "hide"), ("q", "quit")]);
 }

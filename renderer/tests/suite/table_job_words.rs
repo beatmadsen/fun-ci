@@ -132,6 +132,13 @@ fn a_job_waiting_its_turn_says_when_it_starts_and_on_which_commit() {
 }
 
 #[test]
+fn a_waiting_job_without_a_sha_names_its_branch_alone() {
+    let job = job("scheduled", &json!({"run_id": 9, "branch": "main", "starts_at": NOW + 480}));
+
+    assert_eq!(words(&job), "starts in 8m on main");
+}
+
+#[test]
 fn a_job_whose_turn_has_come_says_it_starts_now() {
     assert_eq!(words(&waiting(-5)), "starts now on main 9e0b1d4");
 }
