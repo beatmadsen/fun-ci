@@ -6,7 +6,8 @@
 #   path               the plain gem with a renderer on PATH (cargo install):
 #                      the lookup finds that one, and it draws a frame
 #   none               the plain gem and no renderer: the lookup says how to
-#                      get one
+#                      get one, with only Ruby's and the system's folders on
+#                      PATH, so a renderer this machine has can't stand in
 #
 #   script/smoke-platform-gem.sh pkg/fun_ci-2.0.0-x86_64-linux.gem
 #   script/smoke-platform-gem.sh pkg/fun_ci-2.0.0.gem path
@@ -27,8 +28,13 @@ gem install --no-document "$gem_file" > gem-install.log
 "$GEM_HOME/bin/fun-ci" --help > /dev/null
 
 lookup='require "fun_ci/console/renderer_lookup"; puts FunCi::Console::RendererLookup.default.path'
+lookup_on_bare_path() {
+  local ruby_bin
+  ruby_bin=$(ruby -e 'print RbConfig.ruby')
+  PATH="$(dirname "$ruby_bin"):/usr/bin:/bin" "$ruby_bin" -e "$lookup"
+}
 if [ "$expect" = none ]; then
-  ! ruby -e "$lookup" > lookup.log 2>&1 || fail "the plain gem found a renderer: $(cat lookup.log)"
+  ! lookup_on_bare_path > lookup.log 2>&1 || fail "the plain gem found a renderer: $(cat lookup.log)"
   grep -q "cargo install fun-ci-renderer" lookup.log || fail "the plain gem did not say how to get a renderer: $(cat lookup.log)"
   echo "smoke: $(basename "$gem_file") runs, and says how to get a renderer"
   exit 0
