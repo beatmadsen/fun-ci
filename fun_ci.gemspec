@@ -48,6 +48,6 @@ Gem::Specification.new do |spec|
   spec.executables = %w[fun-ci]
   spec.require_paths = ["lib"]
 
-  spec.add_dependency "rexml", "~> 3.2"
-  spec.add_dependency "sqlite3", "~> 2.0"
+  spec.add_dependency "rexml", "~> 3.4", ">= 3.4.2"
+  spec.add_dependency "sqlite3", "~> 2.10", ">= 2.10.2"
 end

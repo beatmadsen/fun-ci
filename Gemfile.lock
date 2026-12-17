@@ -2,8 +2,8 @@ PATH
   remote: .
   specs:
     fun_ci (2.6.0)
-      rexml (~> 3.2)
-      sqlite3 (~> 2.0)
+      rexml (~> 3.4, >= 3.4.2)
+      sqlite3 (~> 2.10, >= 2.10.2)
 
 GEM
   remote: https://rubygems.org/

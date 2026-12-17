@@ -81,6 +81,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   commit's lint, build or fast suite over its budget. The slow suite itself
   runs slower while other work keeps the machine busy, and slower again while
   a job runs beside it, since macOS has no level between the two.
+- fun-ci needs rexml 3.4.2 or newer and sqlite3 2.10.2 or newer, the first
+  releases with every security advisory published against them fixed.
+  `gem install` fetches them where only older ones are installed.
 
 ### Fixed
 - A run handed a slot whose worktree was left half removed now makes the
