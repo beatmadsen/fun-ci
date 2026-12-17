@@ -27,6 +27,15 @@ class TestOwnPipeline < Minitest::Test
     assert_match(/cargo build .*--all-targets/, File.read(File.join(ROOT, ".fun-ci", "build.sh")))
   end
 
+  # The slow stage runs beside the next commit's stages. Beside its test lanes
+  # on every core of a 14-core Mac, the fast stage took up to 10.5 s of its
+  # 10 s budget; on a quarter of them, as mutineer's `jobs: 4`, at most 4.2 s.
+  def test_should_run_the_slow_stage_s_test_lanes_on_a_quarter_of_the_cores
+    quarter = %r{^PARALLEL_WORKERS=\$\(\( \(\$\(getconf _NPROCESSORS_ONLN\) \+ 3\) / 4 \)\) bundle exec rake policy }
+
+    assert_match quarter, File.read(File.join(ROOT, ".fun-ci", "slow.sh"))
+  end
+
   private
 
   def gate_lanes
