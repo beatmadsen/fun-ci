@@ -4,18 +4,23 @@ module FunCi
   module Pipeline
     # Kills a process group and what left it (ProcessTree): TERM, then KILL.
     # A member forking as the KILL arrives leaves a child in the group that
-    # the signal missed, so the group is killed again while any member lives,
-    # a bounded number of times, since a mutant may stop it ever going.
+    # the signal missed, so the group is killed again while any member lives.
+    # The forking member dies only once it runs again, and on a starved
+    # machine ten rounds back to back ended first, so a round waits PAUSE
+    # after its kill, for at most ROUNDS rounds, since a mutant may stop the
+    # group ever going: ten seconds of pauses.
     module GroupKill
-      ROUNDS = 10
+      ROUNDS = 1000
+      PAUSE = 0.01
 
-      # escaped: further targets, -pgid for a group, pid for a process.
-      def self.kill(pid, escaped, signal: Process.method(:kill))
+      # escaped: further targets, -pgid for a group, pid for a process; pause: Kernel#sleep's.
+      def self.kill(pid, escaped, signal: Process.method(:kill), pause: Kernel.method(:sleep))
         %w[TERM KILL].product([-pid, *escaped]).each { |name, target| send_to(signal, name, target) }
         ROUNDS.times do
           return unless lives?(pid, signal)
 
           send_to(signal, "KILL", -pid)
+          pause.call(PAUSE)
         end
       end
 
