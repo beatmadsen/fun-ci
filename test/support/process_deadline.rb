@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "group_stop"
+
 # Makes a test's wait on real processes end, and leaves nothing running when
 # it fails. If the block raises, or has not returned within SECONDS, every
 # child of the test process is killed with its process group before the
@@ -61,9 +63,10 @@ module ProcessDeadline
     flunk "still waiting on a process after #{SECONDS} s; running: #{running.join("; ")}"
   end
 
-  def stop_children = children.each { |pid| kill_group(pid) }
+  def stop_children = children.each { |pid, group| stop_child(pid, group) }
 
-  def children = table.select { |_, parent| parent == Process.pid }.map(&:first)
+  # [pid, process group] of each child.
+  def children = table.select { |_, parent| parent == Process.pid }.map { |pid, _, group| [pid, group] }
 
   # [pid, ppid, pgid, "pid stat elapsed command"] of every process.
   def table
@@ -75,11 +78,11 @@ module ProcessDeadline
 
   def still_running = ProcessDeadline.running(table, Process.pid)
 
-  # A child that leads no group of its own is killed alone; one already gone,
-  # such as the ps that listed it, needs nothing.
-  def kill_group(pid)
-    Process.kill("KILL", -pid)
-  rescue Errno::ESRCH, Errno::EPERM
+  # A child leading a group of its own goes with it (GroupStop); any other
+  # is killed alone; one already gone, such as the ps that listed it, needs nothing.
+  def stop_child(pid, group)
+    return GroupStop.stop(pid) if group == pid
+
     kill_alone(pid)
   end
 

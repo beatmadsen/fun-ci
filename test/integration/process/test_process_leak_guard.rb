@@ -104,7 +104,7 @@ class TestProcessLeakGuard < Minitest::Test
   # A shell named `name` that waits, forking nothing, for input only teardown
   # ends. It says it started once it runs: until it has exec'd, ps shows it by
   # this process's command line, which names no root. One that slept in a
-  # child instead had that child killed alone, now and then, on a busy machine.
+  # child saw the guard's KILL end it first, and could exit before its own.
   def started(name)
     reader, writer = IO.pipe
     input, @hold = IO.pipe

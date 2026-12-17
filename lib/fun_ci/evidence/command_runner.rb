@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../pipeline/git_environment"
+require_relative "../pipeline/group_kill"
 require_relative "command_reading"
 require_relative "command_end"
 
@@ -18,12 +19,15 @@ module FunCi
       # bytes: the most of stdout kept; drain: seconds to read on after the command ends.
       Limits = Data.define(:bytes, :drain)
       LIMITS = Limits.new(bytes: 262_144, drain: 1)
+      # Whether the command ended within `seconds`, given what waits for it (a Process.detach thread).
+      BUDGET = ->(waiter, seconds) { waiter.join(seconds) }
 
-      def initialize(dir:, scratch:, limits: LIMITS)
+      # timer: as BUDGET, which a test replaces to end the budget on a line its command writes.
+      def initialize(dir:, scratch:, limits: LIMITS, timer: BUDGET)
         @dir = dir
         @scratch = scratch
-        @limit = limits.bytes
-        @drain = limits.drain
+        @limits = limits
+        @timer = timer
       end
 
       # env: added to the command's environment for this run.
@@ -33,7 +37,7 @@ module FunCi
         pid = spawn(command, writer, env)
         writer.close
         ending = CommandEnd.new(Process.detach(pid), method(:kill))
-        finish(ending, CommandReading.start(reader, @limit, ending.method(:stop)), seconds)
+        finish(ending, CommandReading.start(reader, @limits.bytes, ending.method(:stop)), seconds)
       end
 
       private
@@ -46,20 +50,13 @@ module FunCi
       end
 
       def finish(ending, reading, seconds)
-        ended = ending.await(reading, seconds, @drain)
-        Ran.of(ended, File.binread(path("stderr")), @limit)
+        ended = ending.await(reading, ->(waiter) { @timer.call(waiter, seconds) }, @limits.drain)
+        Ran.of(ended, File.binread(path("stderr")), @limits.bytes)
       end
 
-      # Kills the command and all it started in its group.
-      def kill(pid)
-        %w[TERM KILL].each { |signal| ignoring_gone { Process.kill(signal, -pid) } }
-      end
-
-      def ignoring_gone
-        yield
-      rescue Errno::ESRCH, Errno::EPERM
-        # The group has gone, or what is left of it is no longer ours.
-      end
+      # Kills the command and all it started in its group, again while a
+      # member lives: one KILL misses a child born in a fork it caught.
+      def kill(pid) = Pipeline::GroupKill.kill(pid, [])
     end
 
     class CommandRunner

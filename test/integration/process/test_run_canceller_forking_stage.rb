@@ -4,24 +4,19 @@ require_relative "../../test_helper"
 require_relative "../../support/process_deadline"
 require_relative "../../support/lifeline"
 require_relative "../../support/fifo"
+require_relative "../../support/forking_shell"
 require "fun_ci/persistence/database"
 require "fun_ci/persistence/pipeline_recorder"
 require "fun_ci/persistence/active_runs"
 require "fun_ci/pipeline/run_canceller"
 
 # A stage whose shell is forking as the cancel's KILL arrives (AT-1.6): on
-# macOS the child born in that fork misses the signal, and with the run's
-# processes dead nothing else ends it, so the canceller kills the group
-# again while a member lives. Measured: one KILL left a member alive in 30
-# of 40 groups forking as this one does on macOS, and in none of 40 on Linux.
+# macOS the child born in that fork misses the signal (ForkingShell), and
+# with the run's processes dead nothing else ends it, so the canceller kills
+# the group again while a member lives.
 class TestRunCancellerForkingStage < Minitest::Test
   include DatabaseTestSetup
   include ProcessDeadline
-
-  # Forks in bursts, each killed and reaped before the next, so the shell is
-  # forking most of the time and never holds more than twenty children.
-  BURSTS = "while :; do for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do sleep 300 & done; " \
-           "kill $(jobs -p) 2>/dev/null; wait; done"
 
   def setup
     setup_test_db
@@ -57,6 +52,7 @@ class TestRunCancellerForkingStage < Minitest::Test
 
   # In a process group of its own, as ProcessRunner starts a stage; it says on `said` that it forks.
   def start_forking(said)
-    Process.spawn("sh", "-c", "#{@lifeline.hold}; echo > #{said}; #{BURSTS}", pgroup: true, %i[out err] => File::NULL)
+    Process.spawn("sh", "-c", "#{@lifeline.hold}; #{ForkingShell.bursts("echo > #{said}")}",
+                  pgroup: true, %i[out err] => File::NULL)
   end
 end

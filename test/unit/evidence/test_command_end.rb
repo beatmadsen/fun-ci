@@ -35,6 +35,8 @@ class TestCommandEnd < Minitest::Test
     def kill(pid) = @events << [:killed, pid]
   end
 
+  IN_A_SECOND = ->(waiter) { waiter.join(1) }
+
   def test_should_kill_the_rest_of_the_group_before_the_drain_once_the_command_has_ended
     assert_equal [[:killed, 4242], :reaped, :drained], ended(Command.new(ends_in_time: true))
   end
@@ -53,7 +55,7 @@ class TestCommandEnd < Minitest::Test
   # As a process in a session of its own printing past the limit during the drain.
   def test_should_send_no_kill_for_a_stop_asked_for_once_the_group_has_ended
     command = Command.new(ends_in_time: true)
-    command_end(command).tap { |ending| ending.await(command, 1, 1) }.stop
+    command_end(command).tap { |ending| ending.await(command, IN_A_SECOND, 1) }.stop
 
     assert_equal [[:killed, 4242], :reaped, :drained], command.events
   end
@@ -63,7 +65,7 @@ class TestCommandEnd < Minitest::Test
   def command_end(command) = FunCi::Evidence::CommandEnd.new(command, command.method(:kill))
 
   def ended(command)
-    command_end(command).await(command, 1, 1)
+    command_end(command).await(command, IN_A_SECOND, 1)
     command.events
   end
 end

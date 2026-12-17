@@ -303,7 +303,8 @@ same problem if you switch branches while it runs.
   again, and on a starved machine ten rounds back to back ended first,
   leaving a job's child holding the job's lock. A cancel kills each
   stage's group again the same way, since the run's own processes are
-  dead by then. Linux closes the race in fork (one KILL left no forked
+  dead by then, and so does the end of a project extractor's command
+  (`Evidence::CommandRunner`). Linux closes the race in fork (one KILL left no forked
   child in 80 tries), and there a group whose only member is an unreaped
   zombie, as a leader is at an overrun, still answers the probe, so a
   paused wait would last its ten seconds; there the rounds go back to

@@ -3,6 +3,9 @@
 require_relative "../../test_helper"
 require_relative "../../support/stray_processes"
 require_relative "../../support/process_deadline"
+require_relative "../../support/lifeline"
+require_relative "../../support/fifo"
+require_relative "../../support/forking_shell"
 
 # What StrayProcesses stops is each found process's whole group, so that one
 # listed before its group's leader, or whose leader names no directory, takes
@@ -63,4 +66,40 @@ class TestStrayProcessesGoneBeforeTheKill < Minitest::Test
   private
 
   def zombie?(pid) = `ps -o stat= -p #{pid}`.start_with?("Z")
+end
+
+# A group whose shell is forking as the KILL arrives keeps the child born in
+# that fork (ForkingShell) unless it is killed again.
+class TestStrayProcessesForkingGroup < Minitest::Test
+  include ProcessDeadline
+
+  def setup
+    @dir = Dir.mktmpdir("stray")
+    @lifeline = Lifeline.new(@dir)
+    @shell = forking
+  end
+
+  def teardown
+    @lifeline.close
+    FileUtils.rm_rf(@dir)
+  end
+
+  def test_should_stop_every_member_of_a_group_whose_shell_is_forking
+    StrayProcesses.stop([@dir])
+    within_deadline { Process.wait(@shell) }
+
+    assert(within_deadline { @lifeline.all_ended? })
+  end
+
+  private
+
+  # A shell in a group of its own, named by its lifeline's path, once it forks.
+  def forking
+    Fifo.open(File.join(@dir, "forking")) do |forking|
+      shell = Process.spawn("sh", "-c", "#{@lifeline.hold}; #{ForkingShell.bursts("echo > #{forking.path}")}",
+                            pgroup: true, %i[out err] => File::NULL)
+      within_deadline { forking.line }
+      shell
+    end
+  end
 end

@@ -4,6 +4,7 @@ require_relative "../../test_helper"
 require_relative "../../support/process_deadline"
 require_relative "../../support/lifeline"
 require_relative "../../support/fifo"
+require_relative "../../support/forking_shell"
 require "tmpdir"
 require "shellwords"
 require "io/nonblock"
@@ -50,5 +51,46 @@ class TestLifelineGroup < Minitest::Test
   def leading_a_holder(lifeline, ready)
     member = Shellwords.escape("#{lifeline.hold}; echo > #{ready}; exec sleep 300")
     Process.spawn("sh -c #{member} & read _ <&5", pgroup: true, 5 => @hold_in).tap { @hold_in.close }
+  end
+end
+
+# A holder forking as the KILL arrives keeps the child born in that fork
+# (ForkingShell) unless its group is killed again. A second lifeline, which
+# the same shell holds, sees whether any member is left.
+class TestLifelineForkingHolders < Minitest::Test
+  include ProcessDeadline
+
+  def setup
+    @dir = Dir.mktmpdir
+    @witness = Lifeline.new(folder("witness"))
+    @lifeline = Lifeline.new(folder("closed"))
+  end
+
+  def teardown
+    @witness.close
+    FileUtils.remove_entry(@dir)
+  end
+
+  def test_should_stop_every_member_of_a_forking_holder_s_group_when_closed
+    shell = forking
+    @lifeline.close
+    within_deadline { Process.wait(shell) }
+
+    assert(within_deadline { @witness.all_ended? })
+  end
+
+  private
+
+  def folder(name) = File.join(@dir, name).tap { |path| Dir.mkdir(path) }
+
+  # A shell in a group of its own holding both lifelines, once it forks.
+  def forking
+    Fifo.open(File.join(@dir, "forking")) do |forking|
+      shell = Process.spawn("sh", "-c", "#{@witness.hold(4)}; #{@lifeline.hold}; " \
+                                        "#{ForkingShell.bursts("echo > #{forking.path}")}",
+                            pgroup: true, %i[out err] => File::NULL)
+      within_deadline { forking.line }
+      shell
+    end
   end
 end

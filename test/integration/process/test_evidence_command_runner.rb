@@ -3,6 +3,8 @@
 require_relative "../../test_helper"
 require_relative "../../support/process_deadline"
 require_relative "../../support/lifeline"
+require_relative "../../support/fifo"
+require_relative "../../support/forking_shell"
 require "tmpdir"
 require "fun_ci/evidence/command_runner"
 
@@ -45,6 +47,15 @@ class TestEvidenceCommandRunner < Minitest::Test
     end
   end
 
+  # Its budget runs out once it says it forks (ForkingShell).
+  def test_should_end_every_child_of_a_command_forking_as_its_budget_runs_out
+    Lifeline.open(@dir) do |lifeline|
+      forking_until_out_of_time(lifeline)
+
+      assert(within_deadline { lifeline.all_ended? })
+    end
+  end
+
   # What a process it started in a session of its own prints after the
   # command has ended, once it has left (a line on the FIFO); the rest of its
   # group is killed as it ends (AT-14.8).
@@ -78,6 +89,13 @@ class TestEvidenceCommandRunner < Minitest::Test
 
   private
 
+  # Runs a command that holds `lifeline` and forks, its budget running out once it says it forks.
+  def forking_until_out_of_time(lifeline)
+    Fifo.open(File.join(@dir, "forking")) do |forking|
+      ran("#{lifeline.hold}; #{ForkingShell.bursts("echo > #{forking.path}")}", timer: ->(*) { forking.line && nil })
+    end
+  end
+
   # A FIFO a child writes a line to once it has left the command's group.
   def fifo = File.join(@dir, "left").tap { |path| File.mkfifo(path) }
 
@@ -94,9 +112,12 @@ class TestEvidenceCommandRunner < Minitest::Test
   # The budget is no test's subject but the one that sets its own, so it
   # lasts as long as the deadline: on a starved machine a child Ruby took
   # over 10 s to start.
-  def ran(command, seconds: SECONDS, limit: 262_144, drain: 0.2)
+  def ran(command, seconds: SECONDS, **)
+    within_deadline { runner(**).call(command, stdin: "context\n", seconds: seconds) }
+  end
+
+  def runner(limit: 262_144, drain: 0.2, timer: FunCi::Evidence::CommandRunner::BUDGET)
     limits = FunCi::Evidence::CommandRunner::Limits.new(bytes: limit, drain: drain)
-    runner = FunCi::Evidence::CommandRunner.new(dir: @dir, scratch: @dir, limits: limits)
-    within_deadline { runner.call(command, stdin: "context\n", seconds: seconds) }
+    FunCi::Evidence::CommandRunner.new(dir: @dir, scratch: @dir, limits: limits, timer: timer)
   end
 end

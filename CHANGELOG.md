@@ -156,6 +156,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that only runs a script kept in `.fun-ci/`. It warned whenever the hook's
   text held `fun-ci` anywhere, a path included. It now looks for fun-ci as a
   command.
+- On macOS, cancelling a run, stopping a stage or job over its budget, and
+  ending an extractor's command no longer leave running a child that a script
+  was forking as the kill arrived. One kill of the process group misses such
+  a child, so fun-ci now kills the group again, 10 ms apart, while any of it
+  lives. A cancelled run's stage could keep running, and a job's could keep
+  the job's lock, so the job could not run again while that child lived.
 
 ## [2.5.0] - 2026-11-11
 

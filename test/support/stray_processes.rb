@@ -1,13 +1,15 @@
 # frozen_string_literal: true
 
+require_relative "group_stop"
+
 # The live processes whose command lines name a directory, such as a stage
 # or job script run from a test's project, and stopping them. Read from ps,
 # not from what the code under test recorded, which a mutant may have
 # stopped it recording. Zombies name no path, so one already dead and not
 # yet reaped is never among them.
 module StrayProcesses
-  # Kills the process group of each live process naming one of `dirs`, all
-  # but this process's own, whose stray members are killed alone, and
+  # Stops the process group of each live process naming one of `dirs`
+  # (GroupStop), all but this process's own, whose stray members are killed alone, and
   # answers them, as "pid command" lines. A group goes whole: a member found
   # before its leader, or whose leader names nothing, must not be killed
   # alone while the rest of its group carries on. `holders`: pids found
@@ -33,10 +35,12 @@ module StrayProcesses
     holders.include?(pid) || prefixes.any? { |dir| command.include?(dir) }
   end
 
-  # Gone: ESRCH, or on macOS EPERM for a group left with only zombies. The
-  # processes found name a test temp root, private to this user.
+  # Gone: ESRCH, or on macOS EPERM for a zombie. The processes found name a
+  # test temp root, private to this user.
   def self.kill(pid, group)
-    Process.kill("KILL", group == Process.getpgrp ? pid : -group)
+    return GroupStop.stop(group) unless group == Process.getpgrp
+
+    Process.kill("KILL", pid)
   rescue Errno::ESRCH, Errno::EPERM
     nil
   end
