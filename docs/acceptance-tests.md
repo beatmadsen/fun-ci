@@ -1232,8 +1232,8 @@ and a name that is no job of the project, or none, is a usage error (64).
 ### 13.27 Jobs and the slow suite give way to the stages a push waits for
 **Given** a job or the slow suite starting
 **Then** a job runs under `taskpolicy -c utility` on macOS and `nice -n 19`
-elsewhere, and the slow suite at `nice -n 10` except on macOS, where it
-runs as fun-ci does; lint, build and the fast suite run as fun-ci does.
+elsewhere, and the slow suite under `taskpolicy -c utility` on macOS and at
+`nice -n 10` elsewhere; lint, build and the fast suite run as fun-ci does.
 *Note:* why, with the measurements: architecture.md, Daily and weekly jobs.
 
 ### 13.28 A commit's due jobs take turns, and say when each starts

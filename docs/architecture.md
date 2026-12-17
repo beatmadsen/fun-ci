@@ -612,16 +612,26 @@ weekly jobs).
   never had. *Rejected:* running them strictly one after another, whose
   delays could not be shown in advance; a fixed gap of minutes, which only
   staggered the starts while the jobs' work still overlapped.
-- **Jobs, and the slow suite off macOS, run at a lower priority than the
-  stages** (`Pipeline::Priorities`): jobs under `taskpolicy -c utility` on
-  macOS and `nice -n 19` elsewhere, the slow suite at `nice -n 10` except on
-  macOS. The prefix goes on the command the gated shell execs, so the pid and
-  process group fun-ci records are still the script's. Measured on a 14-core
-  Mac, a stage beside busy processes clamped to utility ran as fast as alone,
-  while nice 10 or 19 on them changed nothing; a stage clamped to utility
-  beside clamped processes ran about nine times slower, which is why the slow
-  suite is not clamped. On Linux, nice 19 on the busy processes left a stage
-  close to its time alone, and nice 10 on the stage still put it ahead of them.
+- **Jobs and the slow suite run at a lower priority than the stages**
+  (`Pipeline::Priorities`): on macOS both under `taskpolicy -c utility`,
+  elsewhere jobs at `nice -n 19` and the slow suite at `nice -n 10`. The
+  prefix goes on the command the gated shell execs, so the pid and process
+  group fun-ci records are still the script's. Measured on a 14-core Mac, a
+  stage beside busy processes clamped to utility ran as fast as alone, while
+  nice 10 or 19 on them changed nothing. The slow suite runs beside the next
+  commit's stages, so unclamped it pushed them over their budgets: four
+  loops of fixed work took 1.6 to 2.5 s beside fourteen at normal priority
+  and 1.0 to 1.2 s beside fourteen clamped, 1.0 s alone. The clamp costs the
+  slow suite: fourteen such loops took 2.1 to 3.3 s clamped against 1.3 to
+  1.6 s unclamped, beside other agents' work at a load of 25 to 31, and 5 to
+  8 s clamped beside fourteen clamped loops (a running job). macOS has no
+  tier between: the background clamp took 10 to 20 s, and nice inside the
+  utility band moved nothing, so there the slow suite shares with a job. It
+  has minutes where the stages have seconds. On Linux, nice 19 on the busy
+  processes left a stage close to its time alone, and nice 10 on the stage
+  still put it ahead of them. *Rejected:* leaving the slow suite unclamped on
+  macOS (the first design), which kept it off a job's band but let every
+  slow suite that uses each core slow the next commit's stages.
 - **A job runs its branch's head as git has it when the job starts.** A field
   report: a job waited eleven hours for its turn and tested a commit fourteen
   behind its branch. `Pipeline::Worktrees#head` reads `refs/heads/<branch>`

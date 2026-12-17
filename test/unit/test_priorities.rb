@@ -5,16 +5,16 @@ require "fun_ci/pipeline/priorities"
 
 # What jobs and the slow suite start under, so they give way to the stages a
 # push waits for (AT-13.27). On macOS nice barely moves the scheduler, and a
-# QoS clamp of utility lets a job have every idle core yet yield to stages;
-# the slow suite there is left as it is, since clamped beside clamped jobs it
-# crawls. Elsewhere nice does it.
+# QoS clamp of utility lets jobs and the slow suite have every idle core yet
+# yield to the stages. Elsewhere nice does it, and puts the slow suite ahead
+# of the jobs too.
 class TestPriorities < Minitest::Test
   def test_should_clamp_a_job_to_utility_on_macos
     assert_equal "taskpolicy -c utility ", FunCi::Pipeline::Priorities.for("arm64-darwin24").job
   end
 
-  def test_should_leave_the_slow_suite_as_it_is_on_macos
-    assert_equal "", FunCi::Pipeline::Priorities.for("x86_64-darwin23").slow
+  def test_should_clamp_the_slow_suite_to_utility_on_macos
+    assert_equal "taskpolicy -c utility ", FunCi::Pipeline::Priorities.for("x86_64-darwin23").slow
   end
 
   def test_should_run_a_job_at_the_lowest_priority_elsewhere

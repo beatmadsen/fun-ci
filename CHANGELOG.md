@@ -76,6 +76,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An extractor's child still printing after its command exits is ended at
   once. Its output within the short drain after the command is lost,
   unless it is in a session of its own.
+- On macOS the slow suite runs under `taskpolicy -c utility`, as daily and
+  weekly jobs do, so a slow suite using every core no longer pushes the next
+  commit's lint, build or fast suite over its budget. The slow suite itself
+  runs slower while other work keeps the machine busy, and slower again while
+  a job runs beside it, since macOS has no level between the two.
 
 ### Fixed
 - A run handed a slot whose worktree was left half removed now makes the

@@ -242,9 +242,9 @@ status, no streak and no exit code; it has its own section in the console.
   job never needs a core a stage wants: on macOS it runs under the utility
   QoS clamp (`taskpolicy -c utility`), which lets it use every idle core and
   yields them to the stages, and elsewhere at `nice -n 19`. The slow suite
-  gives way to the fast suite beside it, at `nice -n 10`, except on macOS,
-  where nice moves nothing and the clamp would leave it crawling beside the
-  jobs.
+  gives way to the next commit's stages beside it, at `nice -n 10`, and on
+  macOS, where nice moves nothing, under the same clamp as the jobs, beside
+  which it runs slower while a job runs.
 - A job runs once at a time. It holds a lock while it runs, and is started
   only by the process that holds it, so two commits a moment apart start it
   once. It runs in a worktree of its own (in fun-ci's state directory, beside the run's slots), never
