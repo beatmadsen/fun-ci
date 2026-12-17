@@ -3,14 +3,15 @@
 require_relative "../../test_helper"
 require "fun_ci/evidence/command_end"
 
-# When an extractor command's process group is killed (AT-14.8): as the
-# command ends, before the drain, with no wait between the command's reaping
-# and the kill; and when its reading stops it, only until then, since the
-# group's id may be another's after. The command is stood in for. That a
-# real member dies is in test_evidence_command_runner.rb.
+# When an extractor command's process group is killed (AT-14.8): as soon as
+# the wait for the command returns, before the drain; and when its reading
+# stops it, only until then, since the group's id may be another's after.
+# The command is stood in for. That a real member dies is in
+# test_evidence_command_runner.rb.
 class TestCommandEnd < Minitest::Test
-  # Stands in for the command: what waits for it, what reads its stdout and
-  # what kills its group, keeping in `events` what happened, in order.
+  # Stands in for the command: what waits for it (reaping it as it ends, as
+  # Process.detach's thread does), what reads its stdout and what kills its
+  # group, keeping in `events` what happened, in order.
   class Command
     attr_reader :events
 
@@ -20,10 +21,16 @@ class TestCommandEnd < Minitest::Test
     end
 
     def pid = 4242
-    def join(_seconds) = @ends_in_time ? self : nil
+
+    def join(_seconds)
+      return unless @ends_in_time
+
+      reap
+      self
+    end
 
     def value
-      @events << :reaped
+      reap
       FakeStatus.new(true, 0)
     end
 
@@ -33,12 +40,18 @@ class TestCommandEnd < Minitest::Test
     end
 
     def kill(pid) = @events << [:killed, pid]
+
+    private
+
+    def reap
+      @events << :reaped unless @events.include?(:reaped)
+    end
   end
 
   IN_A_SECOND = ->(waiter) { waiter.join(1) }
 
   def test_should_kill_the_rest_of_the_group_before_the_drain_once_the_command_has_ended
-    assert_equal [[:killed, 4242], :reaped, :drained], ended(Command.new(ends_in_time: true))
+    assert_equal [:reaped, [:killed, 4242], :drained], ended(Command.new(ends_in_time: true))
   end
 
   def test_should_kill_the_group_before_waiting_for_a_command_the_time_ran_out_on
@@ -57,7 +70,7 @@ class TestCommandEnd < Minitest::Test
     command = Command.new(ends_in_time: true)
     command_end(command).tap { |ending| ending.await(command, IN_A_SECOND, 1) }.stop
 
-    assert_equal [[:killed, 4242], :reaped, :drained], command.events
+    assert_equal [:reaped, [:killed, 4242], :drained], command.events
   end
 
   private

@@ -7,8 +7,9 @@ module FunCi
     # whether it ended or the time ran out, but not what started a session
     # of its own (AT-14.8); then its stdout read on for the drain. The waiter
     # reaps the command as it ends, which frees the group's id once its
-    # members are gone, so the kill follows with no wait between; what a
-    # member would have printed during the drain is lost with it. Its
+    # members are gone, so the kill follows as soon as the wait for it
+    # returns, with no wait of its own between; what a member would have
+    # printed during the drain is lost with it. Its
     # reading's stop (past the limit) kills the group only until then: a
     # process in a session of its own may still print during the drain,
     # when the id may be another's.
