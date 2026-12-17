@@ -13,7 +13,7 @@ require "fun_ci/pipeline/run_canceller"
 # macOS the child born in that fork misses the signal, and with the run's
 # processes dead nothing else ends it, so the canceller kills the group
 # again while a member lives. Measured: one KILL left a member alive in 30
-# of 40 groups forking as this one does; on Linux none is left either way.
+# of 40 groups forking as this one does on macOS, and in none of 40 on Linux.
 class TestRunCancellerForkingStage < Minitest::Test
   include DatabaseTestSetup
   include ProcessDeadline
