@@ -8,6 +8,7 @@ require_relative "../persistence/unfinished_runs"
 require_relative "../persistence/write_trouble"
 require_relative "slot_lock"
 require_relative "process_tree"
+require_relative "group_kill"
 require_relative "../evidence/process_table"
 
 module FunCi
@@ -15,7 +16,9 @@ module FunCi
     # Stops every process of a run. The run's own processes go first, so none
     # of them records the run as failed once its stages die; then each stage's
     # process group, and last what a stage started that left its group
-    # (ProcessTree). A run whose slot nobody holds any more, or that holds no
+    # (ProcessTree). Then each stage's group is killed again while a member
+    # lives (GroupKill): with the run's processes dead, nothing else ends a
+    # child born as the KILL arrived. A run whose slot nobody holds any more, or that holds no
     # slot and whose trigger's pid ps lists as another process or not at all,
     # has died already, and the pids it recorded may belong to other
     # processes now, so it is left alone; so is this process.
@@ -75,10 +78,14 @@ module FunCi
         table = -> { rows ||= @process_table.call }
         return unless alive?(run, table)
 
-        (run.processes - [Process.pid] + run.stage_groups.map(&:-@) + escaped(run, table)).each { |pid| kill(pid) }
+        targets(run, table).each { |pid| kill(pid) }
+        run.stage_groups.each { |group| GroupKill.until_gone(group, signal: @killer) }
       end
 
       private
+
+      # The run's processes but this one, each stage's group, and what a stage started that left its group.
+      def targets(run, table) = run.processes - [Process.pid] + run.stage_groups.map(&:-@) + escaped(run, table)
 
       def record_dead_slow_suites(db)
         Persistence::ActiveRuns.slow_suites(db).reject { |_, _, pid| exists?(pid) }.each do |job_id, run_id, _|
@@ -97,11 +104,11 @@ module FunCi
       # records a stage's group before it lets the stage start, so once those
       # processes are dead, looking again finds every stage they started.
       def stop_late_stages(db, run)
-        (Persistence::ActiveRuns.groups(db, run.id) - run.stage_groups).each { |group| kill(-group) }
+        (Persistence::ActiveRuns.groups(db, run.id) - run.stage_groups).each { |group| kill_group(group) }
       end
 
       # The groups recorded since `before` was read.
-      def kill_late(before, now) = (now.stage_groups - before.stage_groups).each { |group| kill(-group) }
+      def kill_late(before, now) = (now.stage_groups - before.stage_groups).each { |group| kill_group(group) }
 
       def alive?(run, table)
         case run.liveness
@@ -120,6 +127,11 @@ module FunCi
         false
       rescue Errno::EPERM
         true
+      end
+
+      def kill_group(group)
+        kill(-group)
+        GroupKill.until_gone(group, signal: @killer)
       end
 
       def kill(pid)

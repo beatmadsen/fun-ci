@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../test_helper"
+require_relative "../support/recording_killer"
 require_relative "../support/fake_git"
 require_relative "../support/noting_git"
 require_relative "../support/job_checkout"
@@ -30,7 +31,7 @@ class TestBoardDataJobs < Minitest::Test
 
   def setup
     setup_test_db
-    @signals = []
+    @killer = RecordingKiller.new
     @runs = FunCi::Persistence::JobRuns.new(@db, JobCheckout.of("/project"))
     @id = @runs.claim(SOAK, commit: { sha: "abc1234", branch: "main" }, lock_file: "/soak.lock", now: Time.now)
     FunCi::Persistence::JobRecorder.new(@db).tap { |recorder| recorder.started_by(@id, 100) }
@@ -42,18 +43,15 @@ class TestBoardDataJobs < Minitest::Test
   def test_should_stop_the_job_s_process_and_its_script_s_group_when_it_cancels_the_job
     board(lock_held: true).cancel_job(@id)
 
-    assert_equal [["KILL", 100], ["KILL", -200]], @signals
+    assert_equal [["KILL", 100], ["KILL", -200]], @killer.sent
   end
 
   # The runner records its script's group while the cancel reads, so the cancel looks again once the runner is dead.
   def test_should_stop_a_script_s_group_recorded_after_the_cancel_first_looked
-    recording_late = lambda do |signal, pid|
-      FunCi::Persistence::JobRecorder.new(@db).stage_process(@id, 300) if pid == 100
-      @signals << [signal, pid]
-    end
+    recording_late = RecordingKiller.new(on: { 100 => -> { record_script_group(300) } })
     board(lock_held: true, killer: recording_late).cancel_job(@id)
 
-    assert_includes @signals, ["KILL", -300]
+    assert_includes recording_late.sent, ["KILL", -300]
   end
 
   def test_should_record_a_job_it_cancels_cancelled
@@ -66,7 +64,7 @@ class TestBoardDataJobs < Minitest::Test
     FunCi::Persistence::JobRecorder.new(@db).end_stage(@id, "completed")
     board(lock_held: true).cancel_job(@id)
 
-    assert_empty @signals
+    assert_empty @killer.sent
   end
 
   def test_should_record_failed_a_running_job_whose_lock_nobody_holds
@@ -134,7 +132,9 @@ class TestBoardDataJobs < Minitest::Test
 
   def status = @runs.latest("soak")[:status]
 
-  def board(lock_held:, db: @db, killer: ->(signal, pid) { @signals << [signal, pid] })
+  def record_script_group(group) = FunCi::Persistence::JobRecorder.new(@db).stage_process(@id, group)
+
+  def board(lock_held:, db: @db, killer: @killer)
     canceller = FunCi::Pipeline::RunCanceller.new(killer: killer, slot_held: ->(_path) { lock_held },
                                                   process_table: -> { [] })
     FunCi::Console::BoardData.new(db, seams: FunCi::Console::BoardSeams.new(run_canceller: canceller))

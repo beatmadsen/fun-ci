@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../test_helper"
+require_relative "../support/recording_killer"
 require "fun_ci/persistence/database"
 require "fun_ci/persistence/active_runs"
 require "fun_ci/pipeline/run_canceller"
@@ -21,25 +22,24 @@ class TestRunCancellerLateStages < Minitest::Test
     setup_test_db
     @run_id = slow_suite_run
     @slow = running_stage("slow")
-    @sent = []
   end
 
   def teardown = teardown_test_db
 
   def test_should_stop_a_stage_that_started_between_the_look_and_the_kill
     looked = FunCi::Persistence::ActiveRuns.with_id(@db, @run_id).first
-    canceller(started_as_the_slow_suite_dies: 500).cancel(@db, looked)
+    canceller(on: stage_started_as_the_slow_suite_dies(500)).cancel(@db, looked)
 
-    assert_includes @sent, ["KILL", -500]
+    assert_includes @killer.sent, ["KILL", -500]
   end
 
   # A newer commit records the run cancelled before it kills (StalePipelineCanceller).
   def test_should_stop_a_late_stage_of_a_run_recorded_cancelled_before_the_kill
     looked = FunCi::Persistence::ActiveRuns.with_id(@db, @run_id).first
     RUN.update_status(@db, @run_id, "cancelled")
-    canceller(started_as_the_slow_suite_dies: 500).cancel(@db, looked)
+    canceller(on: stage_started_as_the_slow_suite_dies(500)).cancel(@db, looked)
 
-    assert_includes @sent, ["KILL", -500]
+    assert_includes @killer.sent, ["KILL", -500]
   end
 
   def test_should_signal_each_stage_group_once
@@ -47,16 +47,16 @@ class TestRunCancellerLateStages < Minitest::Test
     looked = FunCi::Persistence::ActiveRuns.with_id(@db, @run_id).first
     canceller.cancel(@db, looked)
 
-    assert_equal 1, @sent.count(["KILL", -500])
+    assert_equal 1, @killer.sent.count(["KILL", -500])
   end
 
   def test_should_not_look_again_at_a_run_it_did_not_stop
     JOB.store_pid(@db, @slow, 500)
     looked = FunCi::Persistence::ActiveRuns.with_id(@db, @run_id).first.with(stage_groups: [])
-    FunCi::Pipeline::RunCanceller.new(killer: ->(*sent) { @sent << sent }, slot_held: ->(_lock) { false })
-                                 .cancel(@db, looked)
+    killer = RecordingKiller.new
+    FunCi::Pipeline::RunCanceller.new(killer: killer, slot_held: ->(_lock) { false }).cancel(@db, looked)
 
-    assert_empty @sent
+    assert_empty killer.sent
   end
 
   private
@@ -75,13 +75,13 @@ class TestRunCancellerLateStages < Minitest::Test
     JOB.create(@db, pipeline_run_id: @run_id, stage: stage).tap { |job| JOB.update_status(@db, job, "running") }
   end
 
-  # A killer that, as it kills the slow suite's process, has that process
-  # record the group of the stage it has just started.
-  def canceller(started_as_the_slow_suite_dies: nil)
-    killer = lambda do |signal, pid|
-      @sent << [signal, pid]
-      JOB.store_pid(@db, @slow, started_as_the_slow_suite_dies) if pid == SLOW_SUITE && started_as_the_slow_suite_dies
-    end
-    FunCi::Pipeline::RunCanceller.new(killer: killer, slot_held: ->(_lock) { true }, process_table: -> { [] })
+  # on: what happens as the killer signals a target (RecordingKiller).
+  def canceller(on: {})
+    @killer = RecordingKiller.new(on: on)
+    FunCi::Pipeline::RunCanceller.new(killer: @killer, slot_held: ->(_lock) { true }, process_table: -> { [] })
   end
+
+  # As the killer kills the slow suite's process, that process records the
+  # group of the stage it has just started.
+  def stage_started_as_the_slow_suite_dies(group) = { SLOW_SUITE => -> { JOB.store_pid(@db, @slow, group) } }
 end

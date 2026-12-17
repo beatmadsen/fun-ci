@@ -16,6 +16,11 @@ module FunCi
       # escaped: further targets, -pgid for a group, pid for a process; pause: Kernel#sleep's.
       def self.kill(pid, escaped, signal: Process.method(:kill), pause: Kernel.method(:sleep))
         %w[TERM KILL].product([-pid, *escaped]).each { |name, target| send_to(signal, name, target) }
+        until_gone(pid, signal: signal, pause: pause)
+      end
+
+      # Kills the group again, PAUSE after PAUSE, while a member lives, for at most ROUNDS rounds.
+      def self.until_gone(pid, signal: Process.method(:kill), pause: Kernel.method(:sleep))
         ROUNDS.times do
           return unless lives?(pid, signal)
 

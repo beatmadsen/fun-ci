@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../test_helper"
+require_relative "../support/recording_killer"
 require "fun_ci/persistence/database"
 require "fun_ci/persistence/active_runs"
 require "fun_ci/pipeline/run_canceller"
@@ -21,7 +22,7 @@ class TestCancelRunWithoutSlot < Minitest::Test
 
   def setup
     setup_test_db
-    @signals = []
+    @killer = RecordingKiller.new
     @run_id = RUN.create(@db, commit_hash: "abc1234", branch: "main")
     RUN.store_trigger_pid(@db, @run_id, TRIGGER)
   end
@@ -31,7 +32,7 @@ class TestCancelRunWithoutSlot < Minitest::Test
   def test_should_signal_nothing_when_the_trigger_pid_is_gone
     cancel(table: [])
 
-    assert_empty @signals
+    assert_empty @killer.sent
   end
 
   def test_should_record_cancelled_a_run_whose_trigger_pid_is_gone
@@ -43,7 +44,7 @@ class TestCancelRunWithoutSlot < Minitest::Test
   def test_should_signal_nothing_when_the_trigger_pid_names_a_process_started_after_the_run
     cancel(table: [trigger_started(6)])
 
-    assert_empty @signals
+    assert_empty @killer.sent
   end
 
   def test_should_record_cancelled_a_run_whose_trigger_pid_a_later_process_holds
@@ -55,7 +56,7 @@ class TestCancelRunWithoutSlot < Minitest::Test
   def test_should_stop_a_run_whose_trigger_started_before_it_was_recorded
     cancel(table: [trigger_started(-1)])
 
-    assert_equal [["KILL", TRIGGER]], @signals
+    assert_equal [["KILL", TRIGGER]], @killer.sent
   end
 
   # Run in place (the null SHA's run takes no slot), its foreground done and its slow suite still running.
@@ -65,7 +66,7 @@ class TestCancelRunWithoutSlot < Minitest::Test
     JOB.store_pid(@db, JOB.create(@db, pipeline_run_id: @run_id, stage: "slow"), SLOW_GROUP)
     cancel(table: [])
 
-    assert_equal [["KILL", SLOW_SUITE], ["KILL", -SLOW_GROUP]], @signals
+    assert_equal [["KILL", SLOW_SUITE], ["KILL", -SLOW_GROUP]], @killer.sent
   end
 
   private
@@ -80,7 +81,7 @@ class TestCancelRunWithoutSlot < Minitest::Test
 
   def cancel(table:)
     now = recorded_at + AGE
-    canceller = FunCi::Pipeline::RunCanceller.new(killer: ->(signal, pid) { @signals << [signal, pid] },
+    canceller = FunCi::Pipeline::RunCanceller.new(killer: @killer,
                                                   process_table: -> { table }, clock: -> { now })
     FunCi::Persistence::ActiveRuns.with_id(@db, @run_id).each { |run| canceller.cancel(@db, run) }
   end

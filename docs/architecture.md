@@ -298,8 +298,12 @@ same problem if you switch branches while it runs.
   children move to init, and each process descended from a stage's group
   that left it is killed too, by its own group when it leads one
   (`ProcessTree`). A child forked as the KILL arrives misses it, so
-  `GroupKill` kills the group again while a member lives, at most ten
-  times. *Rejected:* killing every group in the stage's session (a detached
+  `GroupKill` kills the group again while a member lives, 10 ms apart, for
+  at most ten seconds: the forking member dies only once it runs again,
+  and on a starved machine ten rounds back to back ended first, leaving a
+  job's child holding the job's lock. A cancel kills each stage's group
+  again the same way, since the run's own processes are dead by then.
+  *Rejected:* killing every group in the stage's session (a detached
   child leads a new session), and a grace period after TERM alone (a
   teardown may never come). Not reached: a daemon that forked twice and
   moved to init before the kill.
