@@ -7,13 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [2.6.0] - 2026-12-16
+## [2.6.0] - 2026-12-17
 
 ### Added
-- Once a day, a background run removes fun-ci's leftovers on its own, after
-  its stages, with `fun-ci prune --leftovers --daily`. It leaves the
-  database's free pages, starts no removal after a minute and is stopped after
-  five. The first comes a day after the state is set up.
+- Once a day, a background run removes fun-ci's leftovers on its own with
+  `fun-ci prune --leftovers --daily`, after its lint, build and fast suite
+  finish. It doesn't reclaim the database's free pages, starts no new removal
+  after its first minute, and is stopped after five. The first one runs a
+  day after you start using 2.6.0.
   `fun-ci prune --leftovers --dry-run` ends with the last one
   (`Last daily cleanup: 2026-12-14 09:12, removed 3.0M`), and a background
   trigger warns on stderr when the last one kept an error or didn't finish.
@@ -76,14 +77,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An extractor's child still printing after its command exits is ended at
   once. Its output within the short drain after the command is lost,
   unless it is in a session of its own.
-- On macOS the slow suite runs under `taskpolicy -c utility`, as daily and
-  weekly jobs do, so a slow suite using every core no longer pushes the next
-  commit's lint, build or fast suite over its budget. The slow suite itself
-  runs slower while other work keeps the machine busy, and slower again while
-  a job runs beside it, since macOS has no level between the two.
-- fun-ci needs rexml 3.4.2 or newer and sqlite3 2.10.2 or newer, the first
-  releases with every security advisory published against them fixed.
-  `gem install` fetches them where only older ones are installed.
+- On macOS the slow suite now runs under `taskpolicy -c utility`, like daily
+  and weekly jobs, so a slow suite that uses every core no longer pushes the
+  next commit's lint, build or fast suite over budget. In exchange, the slow
+  suite runs slower when the machine is busy, and slower still while a job
+  runs, because macOS has no priority level between the two.
+- fun-ci now requires rexml 3.4.2 and sqlite3 2.10.2 or newer, the first
+  versions with every published security advisory fixed. `gem install`
+  fetches them if you only have older ones.
+- Daily and weekly jobs come from the commit, as stages do, so a job script
+  you haven't committed no longer runs. `fun-ci jobs`, `status`, `why --job`,
+  `cancel --job` and the console leave it out, and `fun-ci check` warns about
+  it without failing. Before, an untracked `.fun-ci/daily/<name>.sh` was
+  listed as due, and the next commit by anyone ran it. If a commit has
+  `.fun-ci/` but not the job's script, or the script isn't executable, the
+  job runs nothing and stays due, and `fun-ci why --job` says why. Projects
+  that keep `.fun-ci/` out of git still run the scripts in their folders. A
+  job snoozed in the console reappears once a run of it finds no script.
+- `fun-ci prune` now rejects unknown arguments with a usage error and exit
+  code 64, like the other commands. It used to ignore them and remove the
+  worktrees anyway.
+- If you installed the renderer with `cargo install`, update it along with
+  the gem. A job waiting its turn no longer names a commit, since it tests
+  whatever its branch's head is when the turn comes. A renderer older than
+  2.6.0 draws such a job with a stray space after the branch name and asks
+  `Cancel <job> ()?`. The platform gems bundle a matching renderer.
 
 ### Fixed
 - A run handed a slot whose worktree was left half removed now makes the
@@ -95,15 +113,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   leaves one with its index locked, makes the worktree again and runs.
   Before, every later run in that slot failed until `index.lock` was removed
   by hand.
-- `fun-ci prune` and `fun-ci prune --leftovers` remove a worktree holding a
-  read-only folder. Before, the removal failed, or `--leftovers` counted the
-  worktree removed while the folder stayed.
+- `fun-ci prune` now removes a worktree that contains a read-only folder,
+  such as Go's module cache. It used to leave that folder behind and report
+  the worktree as removed.
 - A run whose worktree git can't check out, because the disk is full or git
   may not write there, fails: its lint and build are recorded failed without
   running, `fun-ci status` and `fun-ci why` say they didn't run and give
   git's message, and `fun-ci trigger` gives the reason in one line on stderr and
-  exits 1. It used to print a backtrace and leave the run waiting until
-  another command found its trigger gone. A daily or weekly job whose
+  exits 1. It used to print a backtrace and leave the run waiting until a
+  newer commit on its branch cancelled it. A daily or weekly job whose
   worktree can't be checked out likewise says it didn't run, where it used to
   say fun-ci couldn't collect its evidence.
 - A commit keeps its latest check against the trunk alone. Every run checked
@@ -115,15 +133,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   an agent makes for a task, used to find every job never run and start it
   again. `fun-ci jobs`, `status`, `events` and the console show the job's
   latest run in any checkout of the repository.
-- A daily or weekly job is a script its commit holds, as a stage is. A script
-  you haven't committed is no job. No commit starts it, `fun-ci jobs`,
-  `status`, `why --job`, `cancel --job` and the console leave it out, and
-  `fun-ci check` warns of it and still passes. Before, an untracked
-  `.fun-ci/daily/<name>.sh` was listed as due, and the next commit, by anyone,
-  ran it. A job whose commit keeps `.fun-ci/` without its script, or with it
-  not executable, runs nothing and is due again, and `fun-ci why --job` says
-  why it didn't run. A project that keeps `.fun-ci/` out of git still runs the
-  scripts in its folders.
 - A daily or weekly job tests its branch's newest commit as it starts. Before,
   a job that waited its turn ran the commit that started it, hours old. One
   waited eleven hours and tested a commit fourteen behind its branch. On a
@@ -139,9 +148,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A run whose process died is recorded. Its stages that were still `running`
   are recorded failed, with evidence saying their process died, and the run is
   settled. A run cut short, with no stage left unfinished (it died before any
-  stage began, or between stages), is recorded cancelled. The console's poll
-  and the agent commands do it, as they do for a slow suite. Before, such a
-  stage stayed `running` for weeks.
+  stage began, or between stages), is recorded cancelled. The console and the
+  agent commands record such runs, as they already did for a slow suite whose
+  process died. So does `fun-ci prune --leftovers`, and its dry run lists
+  them. Before, such a stage stayed `running` for weeks.
 - Cancelling a run that never got a worktree slot no longer signals its
   trigger's process id once that process is gone. The run is recorded
   cancelled, and nothing is signalled unless `ps` shows the id still held by a
@@ -156,20 +166,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Cancelling a run whose worktree slot a later run took no longer signals the
   run's processes: only the run that took the slot last can hold it. Before,
   the slot's lock being held made every run that had recorded it look alive.
-- The check against the trunk is recorded, and its fetch's process reaped,
-  even when running a stage raises.
-- A command whose process id fun-ci failed to record no longer waits to run
-  until the trigger exits: it is turned away and reaped at once.
+- The trunk check is now recorded even when fun-ci hits an internal error
+  while running a stage.
+- When fun-ci fails to record the process id of a stage or job, its shell now
+  exits straight away. It used to sit idle until the trigger exited. Either
+  way, the stage or job never ran.
 - `fun-ci check` no longer tells you to take fun-ci out of a `pre-commit` hook
   that only runs a script kept in `.fun-ci/`. It warned whenever the hook's
   text held `fun-ci` anywhere, a path included. It now looks for fun-ci as a
   command.
 - On macOS, cancelling a run, stopping a stage or job over its budget, and
-  ending an extractor's command no longer leave running a child that a script
-  was forking as the kill arrived. One kill of the process group misses such
-  a child, so fun-ci now kills the group again, 10 ms apart, while any of it
-  lives. A cancelled run's stage could keep running, and a job's could keep
-  the job's lock, so the job could not run again while that child lived.
+  ending an extractor's command no longer leave behind a child process that a
+  script forked just as the kill arrived. A single kill of the process group
+  can miss such a child, so fun-ci now repeats the kill every 10 ms, for up
+  to ten seconds, until the whole group is gone. Before, a cancelled run's
+  stage could keep running, and a job's leftover child could hold the job's
+  lock and stop the job from running again.
 
 ## [2.5.0] - 2026-11-11
 

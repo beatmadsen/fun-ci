@@ -27,7 +27,7 @@ module FunCi
         init           Initialize .fun-ci/ with template scripts
         install-hooks  Install post-commit and pre-push git hooks
         check          Verify project setup
-        prune          Remove fun-ci's worktrees and other entries for this project when no pipeline is running
+        prune          Remove fun-ci's worktrees and other entries for this project while no run or job is using them
         status         Say where a commit's run stands, as an exit code an agent can act on
         runs           List this project's recent runs, newest first
         wait           Wait for a commit's verdict, then exit with it as status does

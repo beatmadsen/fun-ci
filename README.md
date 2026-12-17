@@ -45,6 +45,8 @@ Upgrading from 1.x? Read [Upgrading to 2.0](#upgrading-to-20) first.
 
 Lint and build run side by side on the commit's checkout, and then the fast and slow suites run side by side on the build's outputs, all in one worktree. Two stages running at once must not write the same files, so `lint.sh` works on the source code only and `build.sh` compiles everything the suites need, test code included. A linter that needs compiled code belongs in `build.sh` or `fast.sh`. The scripts `fun-ci init` writes keep to this; [Stages side by side](docs/design.md#stages-side-by-side) has the details.
 
+The slow suite runs at a lower priority than the other stages (`nice -n 10` on Linux, `taskpolicy -c utility` on macOS), so the next commit's lint, build and fast suite get the CPU first. The price is a slower slow suite when the machine is busy.
+
 A stage that overruns its budget is killed and reported as over budget, in yellow rather than red: a fast suite that takes 12 seconds has grown too heavy, which is a different problem from a failing test.
 
 After each commit, the `post-commit` hook starts the pipeline in the background and returns at once, so a commit is never held up. The `pre-push` hook waits for the verdict of each commit you push and stops the push if lint, build or the fast suite failed. A commit whose run has already finished goes straight through. If fun-ci isn't installed, both hooks say so and let git carry on.
@@ -68,7 +70,7 @@ The script's name is the job's name. Like a stage, it gets the commit's hash as 
 
 Commits start jobs. When the `post-commit` hook runs a pipeline, it also starts the due jobs that commit holds, so a script you haven't committed starts nothing (`fun-ci check` warns of one), while a project that keeps `.fun-ci/` out of git has the scripts in its folders as its jobs. A job is due when it has never run, when its last run was cancelled, or a day (daily) or a week (weekly) after its last run started, so a project nobody commits to runs none. A job runs once a period per repository: every checkout of it, an agent's worktree too, shares its runs, so a new worktree doesn't start every job again. The jobs take turns, spread evenly over the day: with four jobs, the first starts at once and each next one six hours later. `job_spacing: 30m` in `.fun-ci/config` sets the gap instead, and `0` starts them together. A job waiting its turn says when it starts. A job tests its branch's newest commit as it starts, so one that waited its turn tests the branch as it is then.
 
-Each job runs once at a time, in a worktree of its own beside them, at a lower priority than the stages, so it takes only the cores they leave idle and never holds up a commit's run. It has 24 hours. A newer commit never cancels a job, and a job's result changes no run, no streak and no exit code. The [design](docs/design.md#daily-and-weekly-jobs) has the rest of the rules.
+Only one run of a job happens at a time, in a worktree of its own. Jobs run at a lower priority than lint, the build and the fast suite, so they use only the cores those leave idle and never hold up a push. On macOS a job and the slow suite share one priority and slow each other down. It has 24 hours. A newer commit never cancels a job, and a job's result changes no run, no streak and no exit code. The [design](docs/design.md#daily-and-weekly-jobs) has the rest of the rules.
 
 A failed job keeps its evidence as a failed stage does; add entries under `evidence: jobs: <name>:` in `.fun-ci/config` to keep more. `fun-ci check` lists the jobs it found, says which scripts it can't run, and warns of one no commit holds.
 
@@ -87,7 +89,7 @@ fun-ci prune --leftovers            # remove them, printing each line as it goes
 
 `fun-ci prune` works in a project. It removes the project's worktrees and fun-ci's other entries for it, caches included, and refuses while a run or a job holds one of their locks. `--leftovers` works from any directory and covers every project on the machine. A dry run changes nothing.
 
-Once a day a background run starts the same cleanup (`fun-ci prune --leftovers --daily`) after its stages are done, so a commit is never held up. It starts no removal after its first minute and is stopped after five, and the rest waits for the next day. The first comes a day after fun-ci's state is set up, by an install or an upgrade. The last line of `fun-ci prune --leftovers --dry-run` reports the last one (`Last daily cleanup: 2026-12-14 09:12, removed 3.0M`, or `none yet`). When the last one kept an error or didn't finish, the next background run that finds a cleanup due says so in one line on stderr, at most once a day.
+Once a day, a background run starts the same cleanup (`fun-ci prune --leftovers --daily`) after its lint, build and fast suite finish, so no commit waits for it. It starts no removal after its first minute and is stopped after five, and the rest waits for the next day. The first comes a day after fun-ci's state is set up, by an install or an upgrade. The last line of `fun-ci prune --leftovers --dry-run` reports the last one (`Last daily cleanup: 2026-12-14 09:12, removed 3.0M`, or `none yet`). When the last one kept an error or didn't finish, the next background run that finds a cleanup due says so in one line on stderr, at most once a day.
 
 It takes only entries fun-ci made. It leaves alone an entry a run or a job holds, one used recently, anything of yours in the same folders, and a worktree a project still uses as a cache. A checkout or repository on a disk that may be away (under `/Volumes`, `/media`, `/run/media` or `/mnt`, or under an empty folder), or one fun-ci can't read, is never counted as gone.
 
@@ -249,7 +251,7 @@ fun-ci fetches the trunk itself, at most every five minutes, into a ref of its o
 
 ### The evidence of a failed stage
 
-With no configuration, fun-ci runs the presets for the tools your project has when a failure shows them. There are presets for the test runners, compilers, linters and type checkers of every stack `fun-ci init` knows, and for JSON logs from logstash-logback-encoder, ECS, pino and structlog; [docs/stacks.md](docs/stacks.md#presets) lists each one with the excerpts it takes and when it runs. Each preset is checked against the recorded output of a real failing run of its tool. `fun-ci check` lists the ones that apply to your project.
+With no configuration, fun-ci runs the presets for the tools your project has when a failure shows them. There are presets for the test runners of every stack `fun-ci init` knows, and for some compilers, linters and type checkers, such as rustc, gcc, go vet, tsc, RuboCop, ESLint, ruff, mypy and ShellCheck. Others read JSON logs from logstash-logback-encoder, ECS, pino and structlog. [docs/stacks.md](docs/stacks.md#presets) lists each one with the excerpts it takes and when it runs. Each preset is checked against the recorded output of a real failing run of its tool. `fun-ci check` lists the ones that apply to your project.
 
 To keep more, add entries under `evidence:` in `.fun-ci/config`:
 
@@ -297,7 +299,7 @@ fun-ci events [--follow]                        The runs' events as JSON lines
 fun-ci extract <stage> --output <file>          Try a stage's extractors on a saved output
 fun-ci trigger <commit> <branch>                Run the whole pipeline in the foreground
 fun-ci trigger --background <commit> <branch>   Start the pipeline in the background (the post-commit hook's command)
-fun-ci prune [--dry-run]                        Remove fun-ci's worktrees and other entries for this project when no pipeline is running, or only list them
+fun-ci prune [--dry-run]                        Remove fun-ci's worktrees and other entries for this project while no run or job is using them, or only list them
 fun-ci prune --leftovers [--dry-run]            Remove fun-ci's leftovers on this machine, or only list them
 fun-ci prune --leftovers --daily                The same, at most once a day (the command a background run starts)
 ```
