@@ -253,7 +253,7 @@ lines advancing the fake clock) and writes, per frame:
 until the scenario's first `resize`. An unreadable scenario or output
 directory exits 64 with the reason on stderr.
 
-The details, which `renderer/tests/headless.rs` and `headless_measures.rs` pin:
+The details, which `renderer/tests/suite/headless.rs` and `headless_measures.rs` pin:
 
 - Each frame is what the terminal shows after feeding every frame so far to one
   `vt100` emulator. `frames.jsonl` has one object per frame:
@@ -281,8 +281,8 @@ The details, which `renderer/tests/headless.rs` and `headless_measures.rs` pin:
 
 ### Scenario files
 
-`contract/scenarios/<name>.jsonl` are the scenarios both renderers replay: the
-Ruby capture tool (AT-2.6) and `--headless --scenario` (AT-3.3, AT-3.4).
+`contract/scenarios/<name>.jsonl` are the scenarios the renderer replays with
+`--headless --scenario` (AT-3.3, AT-3.4), and that its snapshot tests draw.
 
 - Every scenario starts with `{"t":"resize","cols":C,"rows":R}`. In a scenario,
   `resize` means *the terminal changed size*; it takes effect at the next frame.
@@ -291,8 +291,8 @@ Ruby capture tool (AT-2.6) and `--headless --scenario` (AT-3.3, AT-3.4).
   `"animation":"<name>"` (e.g. `"success"`, `"explosion"`) to pin a choice the
   renderer would otherwise make at random. Live Ruby never sends that field.
 - `{"t":"tick","ms":100}` advances the clock and draws **exactly one frame**.
-  Frames are numbered from 1 in tick order, which is what lets two renderers
-  be compared frame by frame.
+  Frames are numbered from 1 in tick order, so each snapshot frame names one
+  moment.
 
 What the renderer draws for each scenario is held as a snapshot, frame by frame,
 in `renderer/tests/suite/snapshots/` (`snapshots.rs`): each frame's header
@@ -315,8 +315,9 @@ Each line is an object with exactly one key:
 - `{"renderer": <message>}`: a line the renderer sends Ruby.
 - `{"state": {"now": <epoch>, "runs": [...]}}`: Ruby-side context the renderer
   never sees: what the database holds (runs as `BoardData` reads them from
-  SQLite) and the clock. The first `state` line is the starting point; each
-  later one is what Ruby's next poll finds.
+  SQLite) and the clock. A state also carries `jobs` and `stale_trunks` when
+  the poll finds any. The first `state` line is the starting point; each later
+  one is what Ruby's next poll finds.
 
 The Ruby replay (`test/acceptance/test_contract_fixtures.rb`) feeds in the
 `renderer` lines and compares the whole conversation, both directions in

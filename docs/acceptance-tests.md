@@ -64,7 +64,7 @@ constructors this item redesigns, and fixing the tests twice would be waste.
 ### 0.6 Mutation testing lane
 **Given** `.mutineer.yml` with `threshold: 90`, `jobs: 4`, `framework: minitest`
 **When** `rake mutation` runs (Ruby ≥ 3.4 only; mutineer is not loaded on older Rubies)
-**Then** it fails below 90. `rake mutation:changed` mutates only files changed since `HEAD`.
+**Then** it fails below 90. `rake mutation:changed` mutates only the lines changed since `HEAD` (or a given revision), with only the tests that can load a changed file.
 *Bites:* shown once with `threshold: 99`.
 
 ### 0.7 CI runs the gate on every supported Ruby
@@ -1392,7 +1392,7 @@ and database rows as counts (`4,812 runs`), then the total
 (`Total: 1.1G`, the bytes alone: a checkout's counts stay on its own line),
 the worktrees kept as caches
 (`Kept: 5 worktrees in use as caches`) and the last daily cleanup of 14.19
-(`Last daily cleanup: 2026-12-14 09:12, 3 removed`, or its error)
+(`Last daily cleanup: 2026-12-14 09:12, removed 3.0M`, or its error)
 **And** it writes nothing: no database made or migrated, no folder, no lock
 file
 **And** with no leftovers it prints `No leftovers.`
@@ -1419,8 +1419,8 @@ runs
 **Then** the first run's unfinished stages are recorded failed, their
 evidence saying their process died, and the run is settled
 **And** the second run is recorded cancelled
-**And** a run whose trigger's pid now names a process that started after the
-run was recorded counts as died, and a run whose trigger lives is left as it
+**And** a run older than an hour whose trigger's pid now names a process that
+started after the run was recorded counts as died, and a run whose trigger lives is left as it
 is.
 *Note:* the slow suite, which has a process of its own, is 8.3's. Nothing
 recorded these runs before, so a stage stayed `running` for weeks.
@@ -1540,8 +1540,9 @@ foreground stages
 **Then** it starts `fun-ci prune --leftovers --daily` at fun-ci's own
 priority, in a process group of its own, and the trigger doesn't wait for it
 **And** the cleanup claims the day once for the machine, starts no removal
-after 60 s, leaves the database's free pages, and keeps the count of its
-removals and any error, which the dry run shows
+after 60 s, leaves the database's free pages, and keeps the bytes it
+removed, how many errors it met and the first error's line, which the dry run
+shows
 **And** the first cleanup comes a day after the state is set up, a foreground
 `fun-ci trigger` starts none, and no cleanup changes a verdict or delays the
 trigger.

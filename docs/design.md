@@ -52,7 +52,7 @@ get the slow suite's budget (a run in the foreground says so, `fun-ci status`
 says `(cold worktree, budget 300s)` on their lines, and one that still runs over
 has that budget in `fun-ci why`).
 
-**Simple.** One screen, three keys, no drill-down. A new user understands a row
+**Simple.** One screen, a few keys, no drill-down. A new user understands a row
 the first time they see one.
 
 **Reliable.** fun-ci is a safety net, so it has to work, and it must never
@@ -362,7 +362,7 @@ each project's branches sit under the project's name, one row per branch:
     main               ✓─✓─✓─✓  all four stages passed                        1h
 
 
-   j/k  move     c  cancel     q  quit
+   j/k  move     c  cancel     h  hide     q  quit
 ```
 
 - A branch has one row, its newest run's, so the table says where each branch

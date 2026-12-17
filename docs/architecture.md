@@ -912,8 +912,9 @@ files.
   beside a gate, and 14 s under `nice -n 19` on Linux with every core busy.
   The command claims the day in one UPDATE of the single row in
   `leftover_sweeps`, as a trunk fetch claims its interval, starts no removal
-  after 60 s, leaves the free pages, and keeps its count and any error in
-  that row, which the dry run shows. The migration stamps the row with its
+  after 60 s, leaves the free pages, and keeps the bytes it removed, how many
+  errors it met and the first error's line in that row, which the dry run
+  shows. The migration stamps the row with its
   own time, so a new or upgraded state is first cleaned a day later, and no
   test's fresh database starts one. *Rejected:* `Retention.apply`, which is
   on the trigger's path, works per project and can't reach a gone
